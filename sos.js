@@ -3,7 +3,7 @@
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t;
   var NUM_112 = '112', NUM_ACI = '803116', NUM_ASSICURA = '+39800427539';
-  var KINDS = ['moto', 'salute_mia', 'salute_altro'];
+  var KINDS = ['moto', 'salute_mia', 'salute_altro', 'perso'];
   var QKEY = 'rb.sosq';
 
   function telRow(num, title, sub, strong) {
@@ -74,7 +74,7 @@
 
     function callBlock(kind) {
       var l = h('div', { class: 'list', id: 'sos-calls' });
-      l.appendChild(telRow(NUM_112, t('sos_call_112'), t('sos_call_112_sub'), true));
+      l.appendChild(telRow(NUM_112, t('sos_call_112'), t('sos_call_112_sub'), kind !== 'perso'));
       if (kind === 'moto') {
         l.appendChild(telRow(NUM_ACI, t('sos_call_aci'), '803.116', false));
         l.appendChild(telRow(NUM_ASSICURA, t('sos_call_assicura'), '+39 800 427 539', false));
@@ -85,15 +85,15 @@
     function stepKind() {
       RB.clear(body); body.appendChild(head(t('sos_kind_q')));
       var l = h('div', { class: 'sos-kinds' });
+      /* «Mi sono perso»: con il Run partito si raggiunge la sosta, altrimenti è una segnalazione con la posizione */
+      var lr = !pub && RB.lostRun && RB.lostRun();
       KINDS.forEach(function (k) {
-        l.appendChild(h('button', { type: 'button', class: 'sos-kind', 'data-k': k, onclick: function () { st.kind = k; if (k === 'salute_altro') stepSubject(); else stepMain(); } },
-          h('span', { class: 'sk-i' }, RB.icon(k === 'moto' ? 'moto' : 'alert')), h('span', { class: 'sk-t' }, h('b', null, kindLabel(k)), h('span', null, t('sosk_' + k + '_d'))), RB.icon('chev')));
+        var lost = k === 'perso';
+        l.appendChild(h('button', { type: 'button', class: 'sos-kind' + (lost ? ' lost' : ''), 'data-k': k, id: lost ? 'sos-lost' : null,
+          onclick: function () { if (lost && lr) { ctl.close(true); RB.lostAsk(lr); return; } st.kind = k; if (k === 'salute_altro') stepSubject(); else stepMain(); } },
+          h('span', { class: 'sk-i' }, RB.icon(k === 'moto' ? 'moto' : lost ? 'pin' : 'alert')), h('span', { class: 'sk-t' }, h('b', null, kindLabel(k)), h('span', null, lost && lr ? t('lost_btn_d') : t('sosk_' + k + '_d'))), RB.icon('chev')));
       });
       body.appendChild(l);
-      /* staccato dal gruppo durante un Run: non è un'emergenza, si raggiunge la sosta */
-      var lr = !pub && RB.lostRun && RB.lostRun();
-      if (lr) body.appendChild(h('button', { type: 'button', class: 'sos-kind lost', id: 'sos-lost', onclick: function () { ctl.close(true); RB.lostAsk(lr); } },
-        h('span', { class: 'sk-i' }, RB.icon('pin')), h('span', { class: 'sk-t' }, h('b', null, t('lost_btn')), h('span', null, t('lost_btn_d'))), RB.icon('chev')));
       body.appendChild(callBlock(null));
     }
 
@@ -189,12 +189,12 @@
 
     function shareText() {
       var u = st.pos ? RB.mapsUrl(st.pos.lat.toFixed(6) + ',' + st.pos.lng.toFixed(6)) : '';
-      return ['🚨 SOS Roadbook', kindLabel(st.kind), st.subjectName ? t('sos_who') + ': ' + st.subjectName : '', st.name, u].filter(Boolean).join('\n');
+      return [st.kind === 'perso' ? '📍 9076 RoadBook' : '🚨 SOS Roadbook', kindLabel(st.kind), st.subjectName ? t('sos_who') + ': ' + st.subjectName : '', st.name, u].filter(Boolean).join('\n');
     }
 
     function done(r) {
       RB.clear(body); RB.feel(r.queued ? 'err' : 'ok');
-      body.appendChild(h('div', { class: 'sos-done' + (r.queued ? ' q' : ''), id: 'sos-done' }, RB.icon(r.queued ? 'clock' : 'check'), h('b', null, r.queued ? t('sos_queued') : t('sos_sent')), h('span', null, r.queued ? t('sos_queued_d') : (r.verified ? t('sos_sent_d') : t('sos_sent_d_pub')))));
+      body.appendChild(h('div', { class: 'sos-done' + (r.queued ? ' q' : ''), id: 'sos-done' }, RB.icon(r.queued ? 'clock' : 'check'), h('b', null, r.queued ? t('sos_queued') : t('sos_sent')), h('span', null, r.queued ? t('sos_queued_d') : st.kind === 'perso' ? t('sosk_perso_sent') : (r.verified ? t('sos_sent_d') : t('sos_sent_d_pub')))));
       body.appendChild(callBlock(st.kind));
       body.appendChild(h('div', { class: 'list', style: 'margin-top:12px' }, RB.row({ lead: RB.icon('share'), title: t('sos_share'), sub: t('sos_share_d'), go: false, onclick: function () {
         var txt = shareText(); if (navigator.share) navigator.share({ text: txt }).catch(function () {}); else RB.copy(txt).then(function () { RB.toast(t('copied')); });
