@@ -123,7 +123,7 @@
 
     function activeRun() {
       var now = Date.now(), best = null;
-      RB.runs().forEach(function (r) { var s = new Date(r.run_date).getTime(), e = s + Math.max(r.days || 1, 1) * 86400000; if (r.status !== 'annullato' && s - 86400000 <= now && e + 86400000 >= now) { if (!best || Math.abs(s - now) < Math.abs(new Date(best.run_date) - now)) best = r; } });
+      RB.runs().forEach(function (r) { var s = new Date(r.run_date).getTime(), e = s + Math.max(r.days || 1, 1) * 86400000; if (r.status !== 'annullato' && r.status !== 'bozza' && s - 86400000 <= now && e + 86400000 >= now) { if (!best || Math.abs(s - now) < Math.abs(new Date(best.run_date) - now)) best = r; } });
       return best;
     }
 

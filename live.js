@@ -10,7 +10,7 @@
 
   /* il Run è in corso: da 3 ore prima della partenza a 6 ore dopo la fine dell'ultimo giorno */
   RB.liveWindow = function (r, now) {
-    if (!r || r.status === 'annullato') return false;
+    if (!r || r.status === 'annullato' || r.status === 'bozza') return false;
     var st = new Date(r.run_date).getTime(), n = now || Date.now(), days = Math.max(1, L.runDays(r));
     return n >= st - 3 * 3600000 && n <= st + days * 86400000 + 6 * 3600000;
   };

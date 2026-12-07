@@ -389,4 +389,69 @@ t('mi sono perso: sosta proposta, ora stimata, navigazione, chi aiuta', () => {
   assert.ok(!L.lostGuide({ id: 'sf', title: 'socio' }, { formation: 'boh' })); assert.ok(!L.lostGuide(null, r)); assert.ok(!L.lostGuide({ id: 'presidente', title: 'presidente' }, r));
   assert.ok(L.lostActive({ status: 'open' }) && L.lostActive({ status: 'sent' }) && !L.lostActive({ status: 'arrived' }) && !L.lostActive(null));
 });
+t('programma incollato: messaggio WhatsApp', ()=>{
+  const fs=require('fs'), P=f=>fs.readFileSync(require('path').join(__dirname,'fixtures',f),'utf8'), now=new Date(2026,11,7,10).getTime();
+  const a=L.parseProgram(P('programma-whatsapp.txt'),now);
+  assert.strictEqual(a.title,'RUN DEL 15 DICEMBRE – Lago di Bracciano'); assert.strictEqual(a.date,'2026-12-15'); assert.strictEqual(a.time,'09:00');
+  assert.deepStrictEqual(a.meeting,{q:'H-D Store Roma, Via Pontina 583',kind:'hd',time:'08:30'}); assert.strictEqual(a.dest,null);
+  assert.deepStrictEqual(a.stops.map(s=>[s.q,s.kind,s.time]),[['Bar Sport, Cerveteri','bar','10:15'],['Trattoria Da Mario, Trevignano Romano','ristorante','13:00']]);
+  assert.deepStrictEqual([a.km,a.fee,a.max,a.until,a.difficulty,a.url],['180','25','30','2026-12-12T23:59','facile','https://maps.app.goo.gl/abc123']);
+  assert.ok(a.notes.includes('Rientro previsto') && a.notes.includes('pranzo incluso') && a.notes.includes('puntualità')); assert.ok(!a.notes.includes('Posti'));
+  const b=L.parseProgram(P('programma-2giorni.txt'),now);
+  assert.deepStrictEqual([b.title,b.date,b.days,b.time],['Weekend in Umbria','2027-03-14',2,'08:30']);
+  assert.strictEqual(b.meeting.q,"Fungo dell'EUR"); assert.strictEqual(b.dest.q,'Roma');
+  assert.deepStrictEqual(b.stops.map(s=>[s.day,!!s.end,s.kind]),[[1,false,'area'],[1,false,'agri'],[1,true,'hotel'],[2,false,'ristorante']]);
+  assert.deepStrictEqual([b.fee,b.max,b.until],['180','20','2027-02-28T23:59']);
+  assert.strictEqual(L.parseProgram('Giro\n20 dicembre 2030\nIscrizioni entro il 12/12',now).until,'2030-12-12T23:59'); assert.strictEqual(L.parseProgram('Giro\n5 gennaio 2031\nIscrizioni entro il 28/12',now).until,'2030-12-28T23:59');
+});
+t('programma incollato: casi limite', ()=>{
+  const now=new Date(2026,11,7,10).getTime(), p=x=>L.parseProgram(x,now);
+  const e=p(''); assert.deepStrictEqual(e.found,[]); assert.strictEqual(e.title,''); assert.deepStrictEqual(p('   \n\n  ').found,[]);
+  assert.strictEqual(p('Ciao a tutti, ci vediamo presto').found.join(),'title');
+  /* niente dati inventati: date impossibili, anno passato, orari non validi */
+  assert.strictEqual(p('Titolo: x\n31/02').date,''); assert.strictEqual(p('Titolo: x\n30 febbraio').date,'');
+  assert.strictEqual(p('Titolo: x\n3 dicembre').date,'2027-12-03','data già passata: anno dopo'); assert.strictEqual(p('Titolo: x\n7 dicembre').date,'2026-12-07','oggi vale');
+  assert.strictEqual(p('Titolo: x\n15/12/2026').date,'2026-12-15'); assert.strictEqual(p('Titolo: x\n15.12.26').date,'2026-12-15'); assert.strictEqual(p('Titolo: x\n15-12').date,'2026-12-15');
+  assert.strictEqual(L.progTime('ore 25:00'),null); assert.strictEqual(L.progTime('alle 9'),'09:00'); assert.strictEqual(L.progTime('ore 8,30'),'08:30'); assert.strictEqual(L.progTime('versione 2.5'),null);
+  assert.strictEqual(L.progTime('Km 180'),null);
+  /* scadenza iscrizioni non è la data del Run */
+  const u=p('Iscrizioni entro il 10/12 ore 20:00\nDomenica 14 dicembre giro'); assert.strictEqual(u.date,'2026-12-14'); assert.strictEqual(u.until,'2026-12-10T20:00');
+  /* intervalli di giorni, inglese e francese */
+  assert.deepStrictEqual([p('Dal 3 al 5 aprile tour').date,p('Dal 3 al 5 aprile tour').days],['2027-04-03',3]);
+  assert.strictEqual(p('Ride on 20 december').date,'2026-12-20'); assert.strictEqual(p('Sortie le 20 décembre').date,'2026-12-20');
+  /* ritrovo dalla riga di partenza se manca, testo pulito, emoji e grassetto WhatsApp */
+  const m=p('*Giro*\n🚀 Partenza ore 9 da Piazza del Popolo, Roma'); assert.deepStrictEqual([m.meeting.q,m.time],['Piazza del Popolo, Roma','09:00']);
+  assert.strictEqual(p('Giro\n➡️ Ritrovo: ore 8:30').meeting,null,'ritrovo senza luogo resta vuoto');
+  /* «arrivo» a metà giro diventa tappa, «destinazione» vince */
+  const d=p('Giro\nore 11 arrivo a Bracciano\nDestinazione: Lago di Vico'); assert.strictEqual(d.dest.q,'Lago di Vico'); assert.deepStrictEqual(d.stops.map(s=>s.q),['Bracciano']);
+  /* quota e posti */
+  assert.strictEqual(p('Giro\nQuota: gratuita').fee,''); assert.strictEqual(p('Giro\nMax 15 moto').max,'15'); assert.strictEqual(p('Giro\n12 posti disponibili').max,'12');
+  /* limiti: 40 soste, note entro 1500 caratteri, titolo entro 80 */
+  const many=p('Giro\n'+Array.from({length:60},(_,i)=>'Sosta: Paese '+i).join('\n')); assert.strictEqual(many.stops.length,40);
+  assert.ok(p('Giro\n'+'parole a caso '.repeat(300)).notes.length<=1500); assert.ok(p('x'.repeat(200)).title.length<=80);
+  /* righe Windows (\r\n) */
+  assert.strictEqual(p('Giro\r\nRitrovo: Bar Roma, Ostia\r\n').meeting.q,'Bar Roma, Ostia');
+});
+t('programma da file Excel e Word', ()=>{
+  const rows=[['Titolo','Giro dei laghi'],['Data',new Date(2027,0,10)],['Ritrovo','H-D Store Roma',new Date(1899,11,30,8,30)],['',''],['Km',160]];
+  assert.strictEqual(L.rowsToProgram(rows),'Titolo: Giro dei laghi\nData: 10 gennaio 2027\nRitrovo: H-D Store Roma ore 08:30\nKm: 160');
+  assert.strictEqual(L.rowsToProgram(null),''); assert.strictEqual(L.rowsToProgram([[],['solo una cella']]),'solo una cella');
+  const xml='<w:document><w:body><w:p><w:r><w:t>Run &amp; pranzo</w:t></w:r></w:p><w:p><w:r><w:t>Ritrovo:</w:t><w:tab/><w:t>Fungo</w:t></w:r></w:p><w:p></w:p></w:body></w:document>';
+  assert.strictEqual(L.docxText(xml),'Run & pranzo\nRitrovo: Fungo');
+  const X=require('xlsx'), fs=require('fs'), path=require('path');
+  const z=X.CFB.read(new Uint8Array(fs.readFileSync(path.join(__dirname,'fixtures','programma.docx'))),{type:'array'}), f=X.CFB.find(z,'/word/document.xml');
+  const w=L.parseProgram(L.docxText(new TextDecoder().decode(f.content)),new Date(2026,11,7).getTime());
+  assert.deepStrictEqual([w.title,w.date,w.meeting.q,w.stops.length,w.fee,w.until],['Run di Natale – Castelli Romani','2026-12-20',"Fungo dell'EUR",2,'35','2026-12-17T23:59']);
+  const wb=X.read(new Uint8Array(fs.readFileSync(path.join(__dirname,'fixtures','programma.xlsx'))),{type:'array',cellDates:true});
+  const x=L.parseProgram(L.rowsToProgram(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})),new Date(2026,11,7).getTime());
+  assert.deepStrictEqual([x.title,x.date,x.time,x.meeting.q,x.km,x.fee,x.max],['Giro dei laghi','2027-01-10','09:00','H-D Store Roma, Via Pontina 583','160','20','25']);
+});
+t('Run in bozza: cosa manca per pubblicare', ()=>{
+  assert.deepStrictEqual(L.runMissing({title:'',run_date:'',meeting:null}),['title','date','meeting']);
+  assert.deepStrictEqual(L.runMissing({title:'Giro',run_date:'2026-12-20T09:00',meeting:{name:'Fungo'}}),[]);
+  assert.deepStrictEqual(L.runMissing({title:'Giro',run_date:'x',meeting:null,meeting_point:'Bar'}),[]);
+  assert.deepStrictEqual(L.runMissing({title:'  ',run_date:'x',meeting:{name:' ',addr:''}}),['title','meeting']);
+  assert.deepStrictEqual(L.runAdvice({dest:null}),['dest']); assert.deepStrictEqual(L.runAdvice({dest:{addr:'Roma'}}),[]); assert.deepStrictEqual(L.runAdvice({destination:'Ostia'}),[]);
+  assert.strictEqual(L.statsMember([{id:'r1',status:'bozza',run_date:'2020-01-01'},{id:'r2',status:'concluso',run_date:'2020-02-01'}],[{run_id:'r2',member_id:'a',status:'si',checked_in:true}],'a',Date.UTC(2026,0,1)).rate,100,'bozza passata non conta');
+});
 console.log(n+' test passati');
