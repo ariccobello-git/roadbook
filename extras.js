@@ -174,7 +174,7 @@
   RB.runExtras = function (f, r, canSign) {
     if (RB.liveRows) RB.liveRows(f, r);
     var l = h('div', { class: 'list', id: 'x-run-tools' });
-    if (r.status !== 'annullato') l.appendChild(RB.row({ lead: RB.icon('clock'), title: t('x2_ics'), sub: t('x2_ics_d'), go: false, onclick: function () { RB.icsDownload(r); } }));
+    if (r.status !== 'annullato' && r.status !== 'bozza') l.appendChild(RB.row({ lead: RB.icon('clock'), title: t('x2_ics'), sub: t('x2_ics_d'), go: false, onclick: function () { RB.icsDownload(r); } }));
     if (canSign && r.status === 'programmato') l.appendChild(RB.row({ lead: RB.icon('check'), title: t('x2_scan'), sub: t('x2_scan_d'), go: false, onclick: function () { RB.scanSheet(r); } }));
     if (canSign) l.appendChild(RB.row({ lead: RB.icon('file'), title: t('x2_export_p'), sub: t('x2_export_p_d'), go: false, onclick: function () { RB.exportParticipants(r); } }));
     if (r.status === 'programmato' && new Date(r.run_date).getTime() > Date.now() - 3 * 3600000 && (RB.can('signups_manage') || RB.can('runs_edit'))) l.appendChild(RB.row({ lead: RB.icon('share'), title: t('inv_title'), sub: t('inv_row_d'), onclick: function () { RB.inviteSheet(r); } }));

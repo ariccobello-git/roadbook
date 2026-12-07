@@ -196,8 +196,8 @@ async function newPage(browser, vp, level, log, errors) {
   await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await TOP().locator('.sb.r').click(); await wait(900);
   if (await page.locator('.sheet.in .ask').count()) { await TOP().locator('button', { hasText: 'No, va bene così' }).click(); await wait(500); }
 
-  /* salvataggio */
-  await TOP().locator('.sb.r').click(); await wait(800);
+  /* pubblicazione (5.5.0: «Pubblica» in fondo; in alto «Salva bozza») */
+  await page.click('#rf-publish'); await wait(800);
   await page.waitForSelector('.sheet.in .ask'); await page.locator('.sheet.in .ask .btn.sec').last().click(); await wait(400); console.log('ok - Run nuovo: proposta di avvisare il gruppo WhatsApp, rifiutata');
   const sv = log.filter(l => l.fn === 'rc_run_save').pop().body.p;
   assert.strictEqual(sv.days, 2); assert.strictEqual(sv.meeting.name, "Fungo dell'EUR"); assert.strictEqual(sv.meeting.lat, 41.824428); assert.strictEqual(sv.route_public, false);

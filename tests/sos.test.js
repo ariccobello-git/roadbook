@@ -102,7 +102,7 @@ async function run(devName) {
   assert((await page.locator('#sos-sug .row').first().innerText()).includes('Mario Rossi'));
   await page.locator('#sos-sug .row').first().click(); assert.equal(await page.inputValue('#sos-nm'), 'Mario Rossi'); ok('A1 suggerimento nome');
   await page.click('#sos-next'); await page.waitForSelector('.sos-kind');
-  assert.equal(await page.locator('.sos-kind').count(), 3);
+  assert.equal(await page.locator('.sos-kind').count(), 4);
   await page.click('.sos-kind[data-k="moto"]'); await page.waitForSelector('#sos-send');
   const hrefs = await page.locator('#sos-calls a').evaluateAll(a => a.map(x => x.getAttribute('href')));
   assert.deepEqual(hrefs, ['tel:112', 'tel:803116', 'tel:+39800427539'], devName + ' numeri: ' + hrefs);
@@ -137,6 +137,20 @@ async function run(devName) {
   await page.click('#sos-send'); await page.waitForSelector('#sos-done');
   const s2 = log.find(l => l.fn === 'rc_sos_send').body;
   assert.equal(s2.p_code, 'ABCD2345'); assert.equal(s2.p_kind, 'salute_altro'); assert(s2.p_subject); assert(s2.p_voice && s2.p_voice.length > 100 && s2.p_ms <= 31000); ok('C1 salute altro + vocale + dati autenticati');
+  await ctx.close();
+
+  /* D. «Mi sono perso» senza Run partito: segnalazione con posizione, 112 non in evidenza */
+  ({ ctx, page, log, st } = await ctxFor('socio', {}));
+  await page.goto(BASE); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('#sos-btn');
+  await page.click('#sos-btn'); await page.waitForSelector('.sheet.in #sos-lost');
+  assert(/organizzazione/.test(await page.locator('#sos-lost').innerText()), 'D descrizione senza Run');
+  await page.click('#sos-lost'); await page.waitForSelector('#sos-send');
+  assert.equal(await page.locator('#sos-calls a.strong').count(), 0, 'D 112 non in evidenza');
+  await page.waitForFunction(() => /Rilevata/.test(document.body.innerText), null, { timeout: 8000 });
+  await page.click('#sos-send'); await page.waitForSelector('#sos-done');
+  const s3 = log.find(l => l.fn === 'rc_sos_send').body;
+  assert.equal(s3.p_kind, 'perso'); assert.equal(s3.p_code, 'ABCD2345'); assert(Math.abs(s3.p_lat - 41.9) < 0.01);
+  assert(/ti richiamano/.test(await page.locator('#sos-done').innerText()), 'D testo inviato'); ok('D1 «Mi sono perso» senza Run: posizione all\'organizzazione');
   await ctx.close();
 
   /* D. gestione: banner, lista, scheda, stato, export */

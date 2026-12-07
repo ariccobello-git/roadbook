@@ -40,7 +40,7 @@
   function pdfErr(c) { return c === 'pay_e_type' ? t('pay_e_type') : c === 'pay_e_size' ? t('pay_e_size') : t('pay_e_read'); }
   function methodName(mt) { return mt === 'contanti' ? t('m_contanti') : mt === 'abbuono' ? t('m_abbuono') : t('m_bonifico'); }
   function today() { return new Date().toISOString().slice(0, 10); }
-  function runsWithFees() { return ((RB.S.d && RB.S.d.runs) || []).filter(function (r) { return r.status !== 'annullato' && RBL.hasFee(r); }); }
+  function runsWithFees() { return ((RB.S.d && RB.S.d.runs) || []).filter(function (r) { return r.status !== 'annullato' && r.status !== 'bozza' && RBL.hasFee(r); }); }
 
   /* ---------- il socio: stato e distinta ---------- */
   function readPdf(file) {

@@ -151,5 +151,23 @@
     });
   }
 
-  RB.xls = { readBook: readBook, runTemplate: runTemplate, exportTable: exportTable, read: read, template: template, exportMembers: exportMembers, exportCodes: exportCodes, exportAll: exportAll };
+  /* programma di un Run da file: .xlsx/.xls/.ods/.csv (primo foglio), .docx (testo), .txt */
+  function programText(file) {
+    var name = String(file && file.name || '').toLowerCase();
+    if (/\.txt$/.test(name)) return file.text();
+    if (/\.doc$/.test(name)) return Promise.reject(new Error('doc-old'));
+    if (!/\.(xlsx|xls|ods|csv|docx)$/.test(name)) return Promise.reject(new Error('type'));
+    return Promise.all([lib(), file.arrayBuffer()]).then(function (v) {
+      var X = v[0], buf = new Uint8Array(v[1]);
+      if (/\.docx$/.test(name)) {
+        var z = X.CFB.read(buf, { type: 'array' }), f = X.CFB.find(z, '/word/document.xml');
+        if (!f) throw new Error('docx');
+        return window.RBL.docxText(new TextDecoder('utf-8').decode(f.content));
+      }
+      var wb = X.read(buf, { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
+      return window.RBL.rowsToProgram(X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }));
+    });
+  }
+
+  RB.xls = { readBook: readBook, programText: programText, runTemplate: runTemplate, exportTable: exportTable, read: read, template: template, exportMembers: exportMembers, exportCodes: exportCodes, exportAll: exportAll };
 })();

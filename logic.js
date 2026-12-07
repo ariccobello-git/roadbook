@@ -819,7 +819,7 @@
     var year = new Date(nowMs).getFullYear(), runs = (ctx.runs || []).slice().sort(function (a, b) { return new Date(a.run_date) - new Date(b.run_date); }), su = ctx.signups || [], byRun = {};
     su.forEach(function (s) { (byRun[s.run_id] = byRun[s.run_id] || []).push(s); });
     function tot(r) { return L.counts(byRun[r.id] || []); }
-    var done = runs.filter(function (r) { return r.status !== 'annullato' && new Date(r.run_date).getTime() < nowMs; }), doneY = done.filter(function (r) { return R.runYear(r) === year; });
+    var done = runs.filter(function (r) { return r.status !== 'annullato' && r.status !== 'bozza' && new Date(r.run_date).getTime() < nowMs; }), doneY = done.filter(function (r) { return R.runYear(r) === year; });
     var next = runs.filter(function (r) { return r.status === 'programmato' && new Date(r.run_date).getTime() >= nowMs - 6 * 3600000; })[0] || null;
     var sumP = 0, nP = 0; doneY.forEach(function (r) { var c = tot(r); if (c.total) { sumP += c.total; nP++; } });
     var att = {}; su.forEach(function (s) { if (s.checked_in || s.status === 'si') { var r = runs.filter(function (x) { return x.id === s.run_id; })[0]; if (r && R.runYear(r) === year && new Date(r.run_date).getTime() < nowMs) { att[s.member_id] = att[s.member_id] || { n: 0 }; att[s.member_id].n += s.checked_in ? 2 : 1; } } });
@@ -943,7 +943,7 @@
   L.parseQr = function (txt) { var m = /^RBK1:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(txt || '').trim()); return m ? m[1].toLowerCase() : null; };
 
   /* statistiche e storico */
-  function isDone(r, now) { return r.status !== 'annullato' && (r.status === 'concluso' || new Date(r.run_date).getTime() < (now || Date.now())); }
+  function isDone(r, now) { return r.status !== 'annullato' && r.status !== 'bozza' && (r.status === 'concluso' || new Date(r.run_date).getTime() < (now || Date.now())); }
   L.statsMember = function (runs, signups, memberId, now) {
     var done = (runs || []).filter(function (r) { return isDone(r, now); }), byRun = {}; (signups || []).forEach(function (s) { if (s.member_id === memberId) byRun[s.run_id] = s; });
     var attended = done.filter(function (r) { return byRun[r.id] && byRun[r.id].checked_in; }), signed = done.filter(function (r) { return byRun[r.id] && byRun[r.id].status === 'si'; });
@@ -1174,6 +1174,193 @@
     var q = L.hasCoords(stop) ? Number(stop.lat).toFixed(6) + ',' + Number(stop.lng).toFixed(6) : String((stop && (stop.addr || stop.name)) || '').trim();
     return q ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + encodeURIComponent(q) : null;
   };
+
+  /* ---------- programma del Run incollato o letto da file (5.5.0) ----------
+     Regole semplici e prudenti: si prende solo ciò che è riconosciuto con sicurezza, nel dubbio il campo resta vuoto.
+     Restituisce i dati trovati; i luoghi sono testi da cercare (q), le righe non usate finiscono nelle note. */
+  var MESI = { gennaio: 1, gen: 1, january: 1, janvier: 1, febbraio: 2, feb: 2, february: 2, fevrier: 2, marzo: 3, march: 3, mars: 3, aprile: 4, apr: 4, april: 4, avril: 4,
+    maggio: 5, mag: 5, may: 5, mai: 5, giugno: 6, giu: 6, june: 6, juin: 6, luglio: 7, lug: 7, july: 7, juillet: 7, agosto: 8, ago: 8, august: 8, aout: 8,
+    settembre: 9, set: 9, sett: 9, september: 9, septembre: 9, ottobre: 10, ott: 10, october: 10, octobre: 10, novembre: 11, nov: 11, november: 11,
+    dicembre: 12, dic: 12, december: 12, decembre: 12 };
+  var MESE_RX = '(' + Object.keys(MESI).sort(function (a, b) { return b.length - a.length; }).join('|') + ')';
+  var GIORNO_RX = '(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|lun|mar|mer|gio|ven|sab|dom)\\.?';
+  var PK = {
+    meeting: /^(?:ritrovo|raduno|appuntamento|concentramento|punto\s+d[i']\s*(?:incontro|ritrovo)|meeting(?:\s+point)?|rendez-vous)\b/i,
+    start: /^(?:partenza|si\s+parte|start|d[ée]part)\b/i,
+    dest: /^(?:destinazione|meta|arrivo|destination|arriv[ée]e)\b/i,
+    stop: /^(?:sosta|soste|pausa|tappa|caff[eèé]|colazione|pranzo|cena|aperitivo|merenda|rifornimento|benzina|carburante|visita|stop|d[ée]jeuner|d[îi]ner)\b/i,
+    back: /^(?:rientro|ritorno|fine|chiusura|saluti|retour)\b/i,
+    fee: /^(?:quota|costo|contributo|prezzo|partecipazione|tariffa|fee|prix|tarif)\b/i,
+    max: /\b(?:posti|max(?:imo)?|partecipanti|places)\b/i,
+    until: /\b(?:iscrizion[ie]|prenotazion[ie]|adesion[ie]|conferm[ae]|scadenza|entro|inscriptions?|sign-?ups?)(?![a-z])/i,
+    diff: /\b(?:difficolt[aà]|livello|difficult[ée]|level)(?![a-z])/i,
+    title: /^(?:titolo|title|titre)\s*[:\-–]\s*/i,
+    day: /^(?:(\d{1,2})\s*[°º]?\s*(?:giorno|day|jour)|(?:giorno|day|jour)\s*(\d{1,2}))\b/i
+  };
+  function kindOf(s) {
+    s = String(s || '').toLowerCase();
+    if (/harley|h-d\b|\bhd\b/.test(s)) return 'hd';
+    if (/agriturismo/.test(s)) return 'agri';
+    if (/hotel|albergo|b&b|pernott/.test(s)) return 'hotel';
+    if (/pranzo|cena|ristorante|trattoria|osteria|pizzeria|d[ée]jeuner|d[îi]ner/.test(s)) return 'ristorante';
+    if (/caff[eèé]|colazione|\bbar\b|aperitivo|merenda/.test(s)) return 'bar';
+    if (/rifornimento|benzina|carburante|area\s+di\s+servizio|distributore/.test(s)) return 'area';
+    return 'altro';
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function realDate(y, m, d) { var x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; }
+  /* anno mancante: la prima data uguale o successiva a oggi */
+  function fixYear(y, m, d, now) {
+    if (y) { if (y < 100) y += 2000; return y; }
+    var n = new Date(now), yy = n.getFullYear(), today = Date.UTC(yy, n.getMonth(), n.getDate());
+    return Date.UTC(yy, m - 1, d) < today ? yy + 1 : yy;
+  }
+  /* prima data della riga: { date: 'YYYY-MM-DD', days } oppure null */
+  L.progDate = function (s, now) {
+    var m, rng = new RegExp('(\\d{1,2})\\s*(?:-|–|al|e|&|to|au)\\s*(?:' + GIORNO_RX + '\\s*)?(\\d{1,2})\\s+(?:di\\s+)?' + MESE_RX + '\\b(?:\\s+(\\d{4}))?', 'i');
+    var one = new RegExp('\\b(\\d{1,2})\\s*[°º]?\\s+(?:di\\s+)?' + MESE_RX + '\\b(?:\\s+(\\d{4}))?', 'i');
+    var y, mo, d, days = 1, d2;
+    s = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+    if ((m = s.match(rng))) { d = +m[1]; d2 = +m[2]; mo = MESI[m[3].toLowerCase()]; y = m[4] ? +m[4] : 0; if (d2 > d && d2 - d < 14) days = d2 - d + 1; }
+    else if ((m = s.match(one))) { d = +m[1]; mo = MESI[m[2].toLowerCase()]; y = m[3] ? +m[3] : 0; }
+    else if ((m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2}|\d{4}))?\b/)) || (m = s.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\b/))) { d = +m[1]; mo = +m[2]; y = m[3] ? +m[3] : 0; }
+    else return null;
+    if (!mo || mo > 12) return null;
+    var given = !!y;
+    y = fixYear(y, mo, d, now || Date.now());
+    if (!realDate(y, mo, d)) return null;
+    return { date: y + '-' + pad2(mo) + '-' + pad2(d), days: days, given: given };
+  };
+  /* primo orario della riga: 'HH:MM' oppure null (8:30, 8.30 o 8,30 dopo «ore», «alle», «h») */
+  L.progTime = function (s) {
+    var m = String(s || '').match(/\b(?:ore|alle|h|dalle|at|à)\s*(\d{1,2})(?:\s*[:.,]\s*(\d{2}))?\b/i) || String(s || '').match(/\b(\d{1,2}):(\d{2})\b/);
+    if (!m) return null;
+    var hh = +m[1], mm = m[2] ? +m[2] : 0;
+    return hh < 24 && mm < 60 ? pad2(hh) + ':' + mm.toString().padStart(2, '0') : null;
+  };
+  /* testo del luogo: senza parola chiave, orari, date e parole di collegamento */
+  function placeText(s, kw) {
+    var x = String(s || '');
+    var c = x.indexOf(':');
+    if (c >= 0 && c < 30 && !/^\s*\d{1,2}:\d{2}/.test(x.slice(c - 2))) x = x.slice(c + 1); else if (kw) x = x.replace(kw, '');
+    x = x.replace(/\(?\b(?:ore|alle|dalle|h|at|à)\s*\d{1,2}(?:\s*[:.,]\s*\d{2})?\)?/gi, ' ').replace(/\(?\b\d{1,2}:\d{2}\)?/g, ' ')
+      .replace(/\b(?:previst[oa]|circa|indicativ[oa]mente)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    x = x.replace(/^(?:[\-–:,.]\s*)+/, '').replace(/^(?:presso|c\/o|da|a|ad|in|al|alla|allo|all'|ai|in\s+localit[aà]|loc\.|nei\s+pressi\s+d[ie]l?|à|au|chez|at)\s+/i, '').replace(/[\s,;.\-–]+$/, '').trim();
+    return x.length >= 3 && /[a-zà-ü]/i.test(x) ? x.slice(0, 120) : '';
+  }
+  /* la riga non dice altro oltre a ciò che è stato riconosciuto (poche lettere residue) */
+  function little(s, parts) {
+    var x = String(s || '');
+    parts.forEach(function (p) { x = x.replace(p, ' '); });
+    return x.replace(/[^a-zà-ü]/gi, '').length < 5;
+  }
+  function cleanLine(s) {
+    return String(s || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, ' ')
+      .replace(/[*_~]+/g, ' ').replace(/^[\s•·▪►▶➡→\-–—>]+/, '').replace(/\s+/g, ' ').trim();
+  }
+  L.parseProgram = function (text, now) {
+    now = now || Date.now();
+    var out = { title: '', date: '', time: '', days: 1, meeting: null, dest: null, stops: [], km: '', fee: '', max: '', until: '', difficulty: '', url: '', notes: '', found: [] };
+    var lines = String(text || '').replace(/\r/g, '').split('\n').map(cleanLine), rest = [], untilGiven = true, day = 1, startTime = '', startPlace = '', firstTime = '', arrivals = [];
+    var urlM = String(text || '').match(/https?:\/\/[^\s<>"')]+/i);
+    if (urlM) out.url = urlM[0].replace(/[.,;]+$/, '');
+    lines.forEach(function (raw, i) {
+      var s = raw.replace(/https?:\/\/[^\s<>"')]+/gi, ' ').replace(/\s+/g, ' ').trim(), m, used = false;
+      if (!s) return;
+      /* l'orario all'inizio della riga («10:30 sosta a …») non conta per riconoscere la parola chiave */
+      var lead = s.match(/^(?:(?:ore|h)\s*)?(\d{1,2}[:.]\d{2}|\d{1,2})\s*(?:[\-–:]\s*)?(?=[a-zà-ü])/i), body = lead && L.progTime('ore ' + lead[1]) ? s.slice(lead[0].length) : s;
+      var tm = L.progTime(s);
+      if (tm && !firstTime) firstTime = tm;
+      if (PK.title.test(s)) { out.title = s.replace(PK.title, '').slice(0, 80); used = true; }
+      else if ((m = body.match(PK.day)) && body.length < 40) { day = Math.max(1, Math.min(30, +(m[1] || m[2]))); used = true; }
+      else if (PK.until.test(s) && L.progDate(s, now)) {
+        if (!out.until) { var u = L.progDate(s, now); out.until = u.date + 'T' + (tm || '23:59'); untilGiven = u.given; }
+        used = true;
+      } else if (PK.meeting.test(body)) {
+        var mp = placeText(body, PK.meeting); if (mp && !out.meeting) out.meeting = { q: mp, kind: kindOf(mp), time: tm || '' };
+        if (tm && !out.meetTime) out.meetTime = tm;
+        used = true;
+      } else if (PK.start.test(body)) {
+        if (tm && !startTime) startTime = tm;
+        var sp = placeText(body, PK.start); if (sp && !startPlace) startPlace = sp;
+        used = true;
+      } else if (PK.dest.test(body)) {
+        var dp = placeText(body, PK.dest); if (dp) arrivals.push({ q: dp, kind: kindOf(dp), strong: !/^arriv/i.test(body), day: day, time: tm || '' });
+        used = !!dp || !!tm;
+      } else if (PK.stop.test(body)) {
+        var st = placeText(body, PK.stop); if (st && out.stops.length < 40) out.stops.push({ q: st, kind: kindOf(body), time: tm || '', day: day });
+        used = !!st;
+      } else if (PK.back.test(body)) used = false;
+      if (!out.km && (m = s.match(/\b(\d{2,4})\s*km\b/i) || s.match(/\bkm\.?\s*:?\s*(?:circa\s*)?(\d{2,4})\b/i))) { out.km = String(+m[1]); used = used || little(s, [m[0], /\b(?:km|distanza|percorso|circa|totali|chilometri)\b/gi]); }
+      if (!out.fee && PK.fee.test(body) && (m = s.match(/(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:€|euro?(?![a-z]))/i) || s.match(/€\s*(?:\)\s*)?:?\s*(\d{1,4}(?:[.,]\d{1,2})?)/) || s.replace(/\b\d{1,2}[:\/]\d{1,2}\b/g, ' ').match(/[:\s](\d{1,4}(?:[.,]\d{1,2})?)(?![\d\/.:]|\s*(?:km|posti|persone|%))/i))) { out.fee = String(+m[1].replace(',', '.')); used = used || little(s, [PK.fee, m[0]]); }
+      if (!out.max && PK.max.test(s) && !PK.until.test(s) && (m = s.match(/\b(?:posti|max(?:imo)?|partecipanti|places)\D{0,15}?(\d{1,3})\b/i) || s.match(/\b(\d{1,3})\s*(?:posti|partecipanti|places)\b/i))) { if (+m[1] > 0) { out.max = String(+m[1]); used = used || little(s, [m[0], /\b(?:disponibili|massimo|max|posti|partecipanti|limitati|places)\b/gi]); } }
+      if (!out.difficulty && PK.diff.test(s) && (m = s.match(/\b(facile|bassa|easy|media|medio|medium|moyenne|impegnativa|difficile|alta|hard)\b/i))) {
+        out.difficulty = { facile: 'facile', bassa: 'facile', easy: 'facile', media: 'media', medio: 'media', medium: 'media', moyenne: 'media' }[m[1].toLowerCase()] || 'impegnativa'; used = true;
+      }
+      if (!out.date) { var dd = L.progDate(s, now); if (dd && !PK.until.test(s)) { out.date = dd.date; out.days = dd.days; used = used || little(s, [new RegExp(GIORNO_RX, 'gi'), new RegExp(MESE_RX, 'gi'), /\b(?:e|al|dal|del|il|data|quando|to|au|du|le)\b/gi]); } }
+      if ((m = s.match(/\b(\d{1,2})\s*giorni\b/i)) && +m[1] > 1 && +m[1] <= 30 && out.days === 1) out.days = +m[1];
+      if (!out.title && i === lines.findIndex(function (x) { return !!x; }) && !PK.meeting.test(body) && !PK.start.test(body) && !PK.stop.test(body)) { out.title = s.slice(0, 80); used = true; }
+      if (!used && out.url && little(s, [/\b(?:percorso|traccia|link|mappa|route|itinerario)\b/gi])) used = true;
+      if (!used) rest.push(raw);
+    });
+    /* scadenza senza anno: l'ultima data utile prima del Run (12/12 per un Run del 15/12/2030 è il 12/12/2030) */
+    if (out.until && !untilGiven && out.date) {
+      var ry = +out.date.slice(0, 4), md = out.until.slice(4), ud = ry + md;
+      if (ud.slice(0, 10) > out.date) ud = (ry - 1) + md;
+      if (realDate(+ud.slice(0, 4), +ud.slice(5, 7), +ud.slice(8, 10))) out.until = ud;
+    }
+    out.time = startTime || out.meetTime || firstTime || '';
+    if (!out.meeting && startPlace) out.meeting = { q: startPlace, kind: kindOf(startPlace), time: startTime };
+    delete out.meetTime;
+    /* destinazione: quella dichiarata, altrimenti l'ultimo «arrivo»; gli altri arrivi diventano tappe */
+    var strong = arrivals.filter(function (a) { return a.strong; }), d = strong.length ? strong[strong.length - 1] : arrivals[arrivals.length - 1];
+    if (d) out.dest = { q: d.q, kind: d.kind };
+    /* su più giorni l'ultimo arrivo di un giorno che non è l'ultimo è il punto d'arrivo della giornata (albergo) */
+    arrivals.forEach(function (a, k) {
+      var lastOfDay = !arrivals.slice(k + 1).some(function (b) { return b.day === a.day; });
+      if (a !== d && out.stops.length < 40) out.stops.push({ q: a.q, kind: a.kind, time: a.time, day: a.day, end: out.days > 1 && lastOfDay && a.day < out.days });
+    });
+    out.stops.sort(function (a, b) { return a.day - b.day || (a.time && b.time ? a.time.localeCompare(b.time) : 0); });
+    out.stops.forEach(function (s) { if (s.day > out.days) s.day = out.days; });
+    out.notes = rest.join('\n').slice(0, 1500);
+    ['title', 'date', 'time', 'meeting', 'dest', 'km', 'fee', 'max', 'until', 'difficulty', 'url'].forEach(function (k) { if (out[k]) out.found.push(k); });
+    if (out.stops.length) out.found.push('stops');
+    if (out.days > 1) out.found.push('days');
+    return out;
+  };
+  /* file Excel (righe del primo foglio) -> testo del programma: «prima cella: resto della riga»; date e orari di Excel in parole */
+  var MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  function cellText(v) {
+    if (v instanceof Date && !isNaN(v)) {
+      var tm = pad2(v.getHours()) + ':' + pad2(v.getMinutes());
+      if (v.getFullYear() < 1901) return 'ore ' + tm;
+      return v.getDate() + ' ' + MESI_IT[v.getMonth()] + ' ' + v.getFullYear() + (tm !== '00:00' ? ' ore ' + tm : '');
+    }
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  }
+  L.rowsToProgram = function (rows) {
+    return (rows || []).map(function (row) {
+      var c = (Array.isArray(row) ? row : []).map(cellText).filter(Boolean);
+      if (!c.length) return '';
+      return c.length > 1 && c[0].length <= 30 && !/[:.]$/.test(c[0]) ? c[0] + ': ' + c.slice(1).join(' ') : c.join(' ');
+    }).filter(Boolean).join('\n');
+  };
+  /* file Word (.docx): testo di word/document.xml, un paragrafo per riga */
+  L.docxText = function (xml) {
+    var ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+    return String(xml || '').replace(/<w:tab\/>/g, ' ').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&(amp|lt|gt|quot|apos);/g, function (m, k) { return ent[k]; }).replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(+n); })
+      .split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n');
+  };
+  /* un Run in bozza può essere pubblicato quando ha titolo e ritrovo (la data c'è sempre); la destinazione è consigliata */
+  L.runMissing = function (r) {
+    var out = [], has = function (p, txt) { return !!(p && (String(p.name || '').trim() || String(p.addr || '').trim())) || !!String(txt || '').trim(); };
+    if (!r || !String(r.title || '').trim()) out.push('title');
+    if (!r || !r.run_date) out.push('date');
+    if (!r || !has(r.meeting, r.meeting_point)) out.push('meeting');
+    return out;
+  };
+  L.runAdvice = function (r) { return r && (r.dest && (String(r.dest.name || '').trim() || String(r.dest.addr || '').trim()) || String(r.destination || '').trim()) ? [] : ['dest']; };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.RBL = L;
 })(typeof window !== 'undefined' ? window : this);
