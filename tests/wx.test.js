@@ -91,6 +91,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.route('**/router.project-osrm.org/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'Ok', routes: [{ distance: 100000, duration: 3600, legs: [{ duration: 3600 }] }] }) }));
   page.omFail = false;
   await page.route('**/api.open-meteo.com/**', r => page.omFail ? r.abort() : r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(omMock()) }));
+  await page.route('**/photon.komoot.io/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   await page.route('**/nominatim.openstreetmap.org/**', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(r.request().url().includes('/reverse') ? { name: 'Roma', display_name: 'Roma, Lazio, Italia', address: { city: 'Roma' }, lat: '41.9', lon: '12.5' } : [{ name: 'Viterbo', display_name: 'Viterbo, Lazio, Italia', lat: '42.4207', lon: '12.1077', address: { city: 'Viterbo' } }]) }));
   await page.route('**/cdnjs.cloudflare.com/**/xlsx.full.min.js', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('./node_modules/xlsx/dist/xlsx.full.min.js') }));
   const st = backend(page, level, log);

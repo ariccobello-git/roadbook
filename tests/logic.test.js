@@ -163,20 +163,21 @@ t('giorni e punti di navigazione', ()=>{
   assert.ok(L.googleNav(L.navPoints(run,1))[0].includes('waypoints=41.500000%2C12.000000'));
 });
 t('ricerca luoghi OSM', ()=>{
-  assert.strictEqual(L.overpassQuery('altro',1,1,1000),null); assert.strictEqual(L.overpassQuery('area','x',1,1000),null);
-  const q=L.overpassQuery('area',41.82,12.46,15000); assert.ok(q.includes('"highway"="services"')&&q.includes('around:15000,41.82000,12.46000')&&q.includes('out center'));
-  assert.ok(L.overpassQuery('hd',41,12,1).includes('around:1000,')); assert.ok(L.overpassQuery('hd',41,12,1e9).includes('around:100000,'));
-  const j={elements:[{type:'node',lat:41.9,lon:12.5,tags:{name:'Frascati Est',operator:'Autogrill',highway:'services'}},{type:'way',center:{lat:41.83,lon:12.47},tags:{highway:'services'}},{type:'node',lat:41.83,lon:12.47,tags:{highway:'services'}},{type:'node',tags:{name:'senza coordinate'}}]};
-  const r=L.parseOverpass(j,'area',41.824428,12.462984); assert.strictEqual(r.length,2); assert.strictEqual(r[0].name,''); assert.ok(r[0].dist<1&&r[1].dist>5); assert.strictEqual(r[1].name,'Frascati Est');
-  assert.strictEqual(L.parseOverpass({elements:[{lat:1,lon:1,tags:{amenity:'restaurant'}}]},'ristorante',0,0).length,0);
-  assert.deepStrictEqual(L.parseOverpass(null,'area',1,1),[]);
-  const h=L.parseOverpass({elements:[{lat:41.9,lon:12.5,tags:{name:'HD Roma','addr:street':'Via X','addr:housenumber':'3','addr:city':'Roma'}}]},'hd',41.9,12.5); assert.strictEqual(h[0].addr,'Via X 3, Roma');
   const n=L.parseNominatim([{lat:'41.9',lon:'12.5',name:'Colosseo',display_name:'Colosseo, Roma, Lazio',address:{road:'Piazza del Colosseo',house_number:'1',city:'Roma'}},{lat:'x',lon:'1'}]); assert.strictEqual(n.length,1); assert.strictEqual(n[0].addr,'Piazza del Colosseo 1, Roma');
   assert.deepStrictEqual(L.parseNominatim(null),[]); assert.strictEqual(L.parseReverse({error:'x'},41.1234567,12.1).lat,41.123457); assert.strictEqual(L.parseReverse({display_name:'A, B, C, D'},1,2).addr,'A, B, C');
+  /* Photon: GeoJSON -> {name, addr, lat, lng}; indirizzo da street+housenumber, città; dedup per coordinate; scartati i punti senza coordinate */
+  const ph=L.parsePhoton({features:[
+    {geometry:{coordinates:[12.4924,41.8902]},properties:{name:'Colosseo',street:'Piazza del Colosseo',housenumber:'1',city:'Roma',state:'Lazio',country:'Italia'}},
+    {geometry:{coordinates:[12.4924,41.8902]},properties:{name:'Colosseo'}},
+    {geometry:{coordinates:[12.68,41.8084]},properties:{name:'Bar Centrale',city:'Frascati'}},
+    {geometry:{coordinates:[null,41.9]},properties:{name:'senza coord'}},
+    {geometry:{coordinates:[12.5,41.9]},properties:{}}]});
+  assert.strictEqual(ph.length,2); assert.strictEqual(ph[0].name,'Colosseo'); assert.strictEqual(ph[0].addr,'Piazza del Colosseo 1, Roma'); assert.strictEqual(ph[0].lat,41.8902); assert.strictEqual(ph[1].addr,'Frascati');
+  const pc=L.parsePhoton({features:[{geometry:{coordinates:[12.5,41.9]},properties:{name:'',state:'Lazio',country:'Italia'}}]}); assert.strictEqual(pc[0].addr,'Lazio, Italia');
+  assert.deepStrictEqual(L.parsePhoton(null),[]); assert.deepStrictEqual(L.parsePhoton({}),[]);
   assert.strictEqual(L.parseOsrm({code:'Ok',routes:[{distance:123456}]}),123); assert.strictEqual(L.parseOsrm({code:'NoRoute'}),null); assert.strictEqual(L.parseOsrm(null),null);
   assert.ok(L.osrmUrl([{lat:1,lng:2},{lat:3,lng:4}]).includes('2.000000,1.000000;4.000000,3.000000')); assert.strictEqual(L.osrmUrl([{lat:1,lng:2},{addr:'x'}]),null);
-  const z=L.parseZones({elements:[{lat:1,lon:2,tags:{name:'Zeta'}},{lat:1,lon:2,tags:{name:'alfa'}},{lat:1,lon:2,tags:{name:'ALFA'}},{lat:1,lon:2,tags:{}}]}); assert.deepStrictEqual(z.map(x=>x.name),['alfa','Zeta']);
-  assert.ok(L.FUNGO.lat>41.8&&L.ROME_ZONES.length>10&&L.CITIES[0].name==='Roma');
+  assert.ok(L.FUNGO.lat>41.8&&L.HD_STORE.kind==='hd');
 });
 
 t('meteo: categorie e rischi per moto', ()=>{
