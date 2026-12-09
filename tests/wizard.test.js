@@ -86,14 +86,34 @@ async function run(devName) {
   await top().locator('.seg button', { hasText: 'Indirizzo' }).click(); await top().locator('#pp-q').fill('bar frascati'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
   await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
   await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
-  assert(/Bar Centrale/.test(await page.locator('.stopc').innerText())); await noOverflow('tappe'); await page.click('#wz-next'); await page.waitForSelector('.sheet.in .row:has-text("Destinazione")'); ok('E passo 4: tappa con giorno e indirizzo');
+  assert(/Bar Centrale/.test(await page.locator('.stopc').innerText()));
+  /* dove si dorme: alla fine del giorno 1 cerco il luogo per indirizzo */
+  assert.equal(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').count(), 1, 'E dove si dorme assente');
+  await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
+  await top().locator('.seg button', { hasText: 'Indirizzo' }).click(); await top().locator('#pp-q').fill('frascati hotel'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
+  await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
+  await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
+  assert(/Bar Centrale/.test(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').innerText()), 'E pernottamento non salvato');
+  await noOverflow('tappe'); await page.click('#wz-next'); await page.waitForSelector('.sheet.in .row:has-text("Destinazione")'); ok('E passo 4: tappa con giorno, indirizzo e pernottamento');
 
   /* F. Destinazione saltabile */
   await page.click('#wz-next'); await page.waitForSelector('#wz-fee'); ok('F passo 5: destinazione saltabile');
 
-  /* G. Dettagli: quota, posti; scadenza dopo la data è rifiutata */
+  /* G. Dettagli: quota, posti; e tutte le voci del Run (costi, km, percorso, incaricato, dove si dorme) */
   await page.fill('#wz-fee', '25'); await page.fill('#wz-max', '30'); await noOverflow('dettagli');
-  await page.click('#wz-next'); await page.waitForSelector('#wz-publish'); assert.equal(await prog(), 'Passo 7 di 7'); ok('G passo 6: dettagli');
+  /* costi: apro l'editor e aggiungo una sistemazione */
+  await page.click('#wz-pay'); await page.waitForSelector('.sheet.in .pe-other');
+  await page.locator('.sheet.in .pe-other').click(); await page.waitForSelector('.sheet.in .pe-room');
+  await page.locator('.sheet.in .pe-room .pe-name').last().fill('Doppia'); await page.locator('.sheet.in .pe-room .pe-price').last().fill('80');
+  await page.locator('.sheet.in .sb.r').last().click(); await page.waitForSelector('#wz-pay');
+  assert(/sistemazioni/.test(await page.locator('#wz-pay').innerText()), 'G editor costi non salvato');
+  /* km, percorso visibile ai soci, link */
+  await page.fill('#wz-km', '120');
+  await page.locator('.sheet.in .row:has-text("Condividi il percorso") .sw').click();
+  await page.fill('#wz-url', 'https://maps.google.com/?q=castelli');
+  /* orario di partenza del giorno 2 (più giorni) */
+  await page.locator('.sheet.in input[data-day="2"]').fill('08:30');
+  await page.click('#wz-next'); await page.waitForSelector('#wz-publish'); assert.equal(await prog(), 'Passo 7 di 7'); ok('G passo 6: tutte le voci del Run');
 
   /* H. Riepilogo: valori leggibili, tocco su una riga per modificare */
   const sum = await page.locator('.sheet.in').last().innerText();
@@ -105,7 +125,13 @@ async function run(devName) {
   /* I. Pubblica: salva pubblicato e propone WhatsApp */
   await page.click('#wz-publish'); await page.waitForFunction(() => [...document.querySelectorAll('.sheet.in .ask')].some(a => /WhatsApp/.test(a.innerText)), null, { timeout: 5000 });
   const sv = log.filter(l => l.fn === 'rc_run_save').pop().body.p;
-  assert.equal(sv.status, 'programmato'); assert.equal(sv.title, 'Giro dei Castelli Romani'); assert.equal(sv.days, 2); assert.equal(sv.meeting.kind, 'hd'); assert.equal(sv.stops.length, 1); assert.equal(sv.stops[0].day, 2); assert.equal(sv.stops[0].time, '10:30'); assert.equal(sv.stops[0].lat, 41.81); assert.equal(sv.fee, '25'); assert.equal(sv.max_participants, '30');
+  assert.equal(sv.status, 'programmato'); assert.equal(sv.title, 'Giro dei Castelli Romani'); assert.equal(sv.days, 2); assert.equal(sv.meeting.kind, 'hd'); assert.equal(sv.fee, '25'); assert.equal(sv.max_participants, '30');
+  /* tutte le voci del Run arrivano al salvataggio */
+  assert.equal(sv.km, '120', 'I km'); assert.equal(sv.route_public, true, 'I percorso ai soci'); assert.equal(sv.route_url, 'https://maps.google.com/?q=castelli', 'I link percorso');
+  assert.equal(sv.rooms.length, 1, 'I sistemazioni'); assert.equal(sv.rooms[0].name, 'Doppia'); assert.equal(sv.rooms[0].price, '80');
+  assert.equal(sv.day_starts['2'], '08:30', 'I orario giorno 2');
+  const sleepStop = sv.stops.filter(s => s.end); assert.equal(sleepStop.length, 1, 'I dove si dorme'); assert.equal(sleepStop[0].day, 1);
+  const normStop = sv.stops.filter(s => !s.end); assert.equal(normStop.length, 1, 'I tappa'); assert.equal(normStop[0].day, 2); assert.equal(normStop[0].time, '10:30'); assert.equal(normStop[0].lat, 41.81);
   await page.locator('.sheet.in .ask .btn.sec').last().click(); await page.waitForTimeout(400); ok('I pubblica: Run programmato + invito WhatsApp');
 
   /* L. Senza ritrovo: Pubblica bloccato, torna al passo ritrovo */
