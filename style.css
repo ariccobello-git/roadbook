@@ -764,3 +764,11 @@ input,select,textarea{min-height:44px}
 .field.need{box-shadow:inset 3px 0 0 var(--wa)}
 .field.need>span{color:var(--wa)}
 .list.need{box-shadow:inset 3px 0 0 var(--wa),var(--sh)}
+/* 5.6.0 · procedura guidata */
+.wiz-prog{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.wiz-prog .wiz-bar{flex:1;height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
+.wiz-prog .wiz-bar i{display:block;height:100%;border-radius:3px;background:var(--acc);transition:width .25s var(--sp)}
+.wiz-prog span{font-size:12px;font-weight:600;color:var(--mu);white-space:nowrap}
+.wiz-nav{display:flex;gap:10px;margin-top:20px}
+.wiz-nav .btn{flex:1;margin:0}
+.wiz .stopc{margin-bottom:12px}
