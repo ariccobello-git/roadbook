@@ -281,6 +281,14 @@ html[data-th=garage] .list,html[data-th=garage] .card,html[data-th=garage] .run,
 .pp-sf{display:flex;gap:8px}
 .pp-sf input{flex:1;min-width:0;border:0;background:var(--fill);border-radius:10px;padding:10px 12px;outline:0;font-size:16px;color:var(--tx)}
 .pp-r.on{background:var(--acc-soft)}
+.pp-ok{color:var(--ok);display:inline-flex;align-items:center;flex:none}
+.pp-ok .ic{width:20px;height:20px;stroke-width:2.4}
+.pp-wa{color:var(--wa);font-weight:700;font-size:18px;flex:none}
+.pp-vrf{padding:11px 13px;border-radius:12px;margin-bottom:12px}
+.pp-vrf b{display:block;font-size:15px}
+.pp-vrf.ok{background:rgba(47,180,85,.14);color:var(--ok)}
+.pp-vrf.wa{background:rgba(230,138,0,.15);color:var(--wa)}
+.pp-vrf-s{display:block;color:var(--mu);font-size:13px;margin-top:2px}
 .pp-cr{display:flex;align-items:center;gap:4px;padding:0 4px 10px;font-weight:600}
 .lnk{color:var(--acc);font-weight:600;font-size:15px}
 .pp-mw{position:relative;border-radius:14px;overflow:hidden}

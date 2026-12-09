@@ -100,11 +100,15 @@ async function newPage(browser, vp, level, log, errors) {
     else { const q = (u.searchParams.get('q') || '').toLowerCase(); body = q.includes('milano') ? [{ lat: '45.4642', lon: '9.19', name: 'Milano', display_name: 'Milano, Lombardia', address: { city: 'Milano' } }] : q.includes('vuoto') ? [] : [{ lat: '41.85', lon: '12.51', name: '', display_name: 'Via Appia Nuova, Roma', address: { road: 'Via Appia Nuova', city: 'Roma' } }, { lat: '41.80', lon: '12.55', name: 'Bar Appia', display_name: 'Bar Appia, Roma', address: { road: 'Via Appia', house_number: '9', city: 'Roma' } }]; }
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
   });
-  await page.route('**/overpass-api.de/**', r => {
-    const q = decodeURIComponent(new URL(r.request().url()).searchParams.get('data')); net.push(q);
-    const m = q.match(/around:\d+,([\d.]+),([\d.]+)/), la = +m[1], lo = +m[2];
-    const els = q.includes('"place"') ? [{ lat: la, lon: lo, tags: { name: 'Quartiere Uno' } }] : [{ type: 'node', lat: la + 0.05, lon: lo, tags: { name: 'Albergo Lontano', 'addr:street': 'Via Lunga', 'addr:housenumber': '5', 'addr:city': 'Roma' } }, { type: 'node', lat: la + 0.01, lon: lo, tags: { name: 'Area Vicina', highway: 'services', operator: 'Autogrill' } }];
-    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ elements: els }), headers: { 'access-control-allow-origin': '*' } });
+  /* ricerca unica: la app interroga prima Photon (komoot, OSM) */
+  await page.route('**/photon.komoot.io/**', r => {
+    const u = new URL(r.request().url()); const q = (u.searchParams.get('q') || '').toLowerCase(); net.push('photon ' + q);
+    let feats;
+    if (q.includes('milano')) feats = [{ geometry: { coordinates: [9.19, 45.4642] }, properties: { name: 'Milano', city: 'Milano', state: 'Lombardia' } }];
+    else if (q.includes('vuoto')) feats = [];
+    else if (q.includes('albergo')) feats = [{ geometry: { coordinates: [12.47, 41.88] }, properties: { name: 'Albergo Lontano', street: 'Via Lunga', housenumber: '5', city: 'Roma' } }];
+    else feats = [{ geometry: { coordinates: [12.51, 41.85] }, properties: { street: 'Via Appia Nuova', city: 'Roma' } }, { geometry: { coordinates: [12.55, 41.80] }, properties: { name: 'Bar Appia', street: 'Via Appia', housenumber: '9', city: 'Roma' } }];
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ features: feats }), headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('**/router.project-osrm.org/**', r => { net.push('osrm'); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: 400000, legs: r.request().url().split('/driving/')[1].split('?')[0].split(';').slice(1).map(() => ({ duration: 7200 })) }] }), headers: { 'access-control-allow-origin': '*' } }); });
 
@@ -131,37 +135,39 @@ async function newPage(browser, vp, level, log, errors) {
   await TOP().locator('.pp-def .btn', { hasText: "Fungo dell'EUR" }).click(); await wait(700);
   assert.ok((await TOP().textContent()).includes("Fungo dell'EUR")); step('ritrovo predefinito: Fungo dell\'EUR in un tocco');
 
-  /* destinazione: albergo, elenco città > zona > tabella */
-  await rowByTitle('Destinazione').click(); await page.waitForSelector('.pp'); await wait(500);
-  await TOP().locator('.kchip', { hasText: 'Albergo' }).click(); await wait(200);
-  await TOP().locator('.kchip', { hasText: 'Roma' }).click(); await wait(200);
-  await TOP().locator('.row', { hasText: 'EUR' }).first().click(); await wait(900);
-  assert.ok(net.some(q => q.includes('"tourism"~"^(hotel|motel|hostel|guest_house)$"') && q.includes('around:15000,41.83360,12.47080')), 'query alberghi attorno a EUR');
-  let tt = await TOP().textContent(); assert.ok(tt.includes('Albergo Lontano') && tt.includes('km'), 'tabella con distanze'); step('elenco a scalare: città → zona → tabella alberghi con distanza');
+  /* destinazione: ricerca unica per nome o indirizzo (tasto Cerca che convalida) */
+  await rowByTitle('Destinazione').click(); await page.waitForSelector('.pp'); await wait(400);
+  await TOP().locator('#pp-q').fill('ab'); await TOP().locator('.pp-sf button').click(); await wait(200);
+  assert.ok((await page.locator('.toast').textContent()).match(/3 lettere/), 'il tasto Cerca convalida: minimo 3 lettere'); await wait(400);
+  await TOP().locator('#pp-q').fill('albergo roma'); await TOP().locator('.pp-sf button').click(); await wait(500);
+  let tt = await TOP().textContent(); assert.ok(tt.includes('Albergo Lontano'), 'risultati dalla ricerca'); step('ricerca unica: tasto Cerca convalida la richiesta e mostra i risultati');
   await page.screenshot({ path: SHOTS + '22-tabella.png' });
-  await TOP().locator('.pp-r', { hasText: 'Albergo Lontano' }).click();
+  await TOP().locator('.pp-r', { hasText: 'Albergo Lontano' }).click(); await wait(200);
   assert.strictEqual(await TOP().locator('#pp-name').inputValue(), 'Albergo Lontano'); assert.ok((await TOP().locator('#pp-addr').inputValue()).includes('Via Lunga 5'));
+  assert.ok((await TOP().locator('#pp-vrf').textContent()).includes('Posizione trovata'), 'convalida: posizione trovata'); step('convalida visibile: posizione trovata, Conferma luogo in evidenza');
   await TOP().locator('.sb.r').click(); await wait(700);
   assert.ok((await TOP().textContent()).includes('Fine giornata 1'), 'a fine tappa propone il giorno dopo'); await page.screenshot({ path: SHOTS + '27-fine-giornata.png' });
   await TOP().locator('button', { hasText: 'No, va bene così' }).click(); await wait(600);
   assert.ok((await TOP().textContent()).includes('Albergo Lontano')); step('destinazione scelta dalla tabella; a fine tappa chiede del giorno dopo (risposta No)');
 
-  /* tappa 1: indirizzo (bar) */
+  /* tappa 1: ricerca per nome o indirizzo (con filtro tipo facoltativo) */
   await TOP().locator('button', { hasText: 'Aggiungi' }).first().click(); await wait(200);
-  await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(500);
-  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await TOP().locator('.seg button', { hasText: 'Indirizzo' }).click(); await wait(200);
-  await TOP().locator('#pp-q').fill('via appia'); await TOP().locator('.pp-sf button').click(); await wait(600);
-  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click();
-  await TOP().locator('.sb.r').click(); await wait(700);
-  assert.ok((await TOP().textContent()).includes('Bar Appia')); step('tappa da ricerca per indirizzo');
-  /* ricerca senza risultati: si può usare il testo */
   await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(400);
-  await TOP().locator('.seg button', { hasText: 'Indirizzo' }).click(); await TOP().locator('#pp-q').fill('vuoto'); await TOP().locator('.pp-sf button').click(); await wait(600);
+  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(100);
+  await TOP().locator('#pp-q').fill('via appia'); await TOP().locator('.pp-sf button').click(); await wait(500);
+  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await wait(150);
+  await TOP().locator('.sb.r').click(); await wait(700);
+  assert.ok((await TOP().textContent()).includes('Bar Appia')); step('tappa dalla ricerca unica');
+  /* ricerca senza risultati: si può usare il testo scritto (convalida avvisa che manca la posizione) */
+  await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(400);
+  await TOP().locator('#pp-q').fill('vuoto'); await TOP().locator('.pp-sf button').click(); await wait(500);
   assert.ok((await TOP().textContent()).includes('Nessun risultato') && (await TOP().textContent()).includes('Usa come indirizzo scritto'));
-  await TOP().locator('.row', { hasText: 'Usa come indirizzo scritto' }).click(); assert.ok((await TOP().locator('#pp-co').textContent()).includes('Senza coordinate'));
-  await TOP().locator('.sb.l').click(); await wait(600); step('nessun risultato: alternativa testo libero');
+  await TOP().locator('.pp-r', { hasText: 'Usa come indirizzo scritto' }).click(); await wait(150);
+  assert.ok((await TOP().locator('#pp-co').textContent()).includes('Senza coordinate'));
+  assert.ok((await TOP().locator('#pp-vrf').textContent()).includes('Senza posizione'), 'convalida avvisa: senza posizione'); step('nessun risultato: testo libero con avviso senza posizione');
+  await TOP().locator('.sb.l').click(); await wait(600);
 
-  /* tappa 2: mappa */
+  /* tappa 2: mappa (ripiego) */
   await TOP().locator('button', { hasText: 'Aggiungi' }).first().click(); await wait(200);
   await rowByTitle('Tappa 2').click(); await page.waitForSelector('.pp'); await wait(500);
   await TOP().locator('.seg button', { hasText: 'Mappa' }).click(); await page.waitForFunction(() => window.rbMap, null, { timeout: 8000 }); await wait(600);
@@ -181,8 +187,8 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* destinazione lontana (>500 km): avviso e proposta del giorno dopo */
   await rowByTitle('Destinazione').click(); await page.waitForSelector('.pp'); await wait(400);
-  await TOP().locator('.seg button', { hasText: 'Indirizzo' }).click(); await TOP().locator('#pp-q').fill('milano'); await TOP().locator('.pp-sf button').click(); await wait(600);
-  await TOP().locator('.pp-r', { hasText: 'Milano' }).click(); await TOP().locator('.sb.r').click(); await wait(900);
+  await TOP().locator('#pp-q').fill('milano'); await TOP().locator('.pp-sf button').click(); await wait(600);
+  await TOP().locator('.pp-r', { has: page.locator('b', { hasText: /^Milano$/ }) }).first().click(); await wait(150); await TOP().locator('.sb.r').click(); await wait(900);
   tt = await TOP().textContent(); assert.ok(/Dopo 500 km/.test(tt), 'avviso 500 km: ' + tt.slice(0, 200)); await page.screenshot({ path: SHOTS + '24-500km.png' });
   await TOP().locator('button', { hasText: 'Sì, aggiungi un giorno' }).click(); await wait(800);
   assert.strictEqual(await page.textContent('#rf-days'), '2'); assert.ok((await page.locator('.kchip[data-day="2"].on').count()) === 1); step('oltre 500 km: avviso e giorno 2 aggiunto');
@@ -192,8 +198,8 @@ async function newPage(browser, vp, level, log, errors) {
   await page.locator('.kchip[data-day="2"]').click(); await wait(300);
   tt = await TOP().textContent(); assert.ok(tt.includes('Partenza') && tt.includes('Scegli…')); await page.screenshot({ path: SHOTS + '25-giorno2.png' });
   await rowByTitle('Destinazione').click(); await page.waitForSelector('.pp'); await wait(400);
-  await TOP().locator('.seg button', { hasText: 'Indirizzo' }).click(); await TOP().locator('#pp-q').fill('via appia'); await TOP().locator('.pp-sf button').click(); await wait(600);
-  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await TOP().locator('.sb.r').click(); await wait(900);
+  await TOP().locator('#pp-q').fill('via appia'); await TOP().locator('.pp-sf button').click(); await wait(600);
+  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await wait(150); await TOP().locator('.sb.r').click(); await wait(900);
   if (await page.locator('.sheet.in .ask').count()) { await TOP().locator('button', { hasText: 'No, va bene così' }).click(); await wait(500); }
 
   /* pubblicazione (5.5.0: «Pubblica» in fondo; in alto «Salva bozza») */

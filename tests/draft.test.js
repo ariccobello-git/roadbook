@@ -45,6 +45,7 @@ async function run(devName) {
   const ctx = await browser.newContext(Object.assign({}, opts, { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' }));
   const page = await ctx.newPage(), log = [], geo = [];
   await page.route('**/router.project-osrm.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ duration: 3600, distance: 90000 }] }), headers: { 'access-control-allow-origin': '*' } }));
+  await page.route('**/photon.komoot.io/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"features":[]}', headers: { 'access-control-allow-origin': '*' } }));
   await page.route('**/nominatim.openstreetmap.org/**', r => {
     const q = new URL(r.request().url()).searchParams.get('q') || ''; geo.push(q);
     const body = /Cerveteri/.test(q) ? [{ lat: '41.99', lon: '12.09', name: 'Bar Sport', address: { road: 'Piazza Risorgimento', town: 'Cerveteri' } }] : [];

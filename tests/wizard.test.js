@@ -35,11 +35,12 @@ async function run(devName) {
   const ctx = await browser.newContext(Object.assign({}, opts, { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' }));
   const page = await ctx.newPage(), log = [];
   await page.route('**/router.project-osrm.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"code":"Ok","routes":[]}', headers: { 'access-control-allow-origin': '*' } }));
-  await page.route('**/nominatim.openstreetmap.org/**', r => {
+  await page.route('**/photon.komoot.io/**', r => {
     const q = new URL(r.request().url()).searchParams.get('q') || '';
-    const body = /frascati/i.test(q) ? [{ lat: '41.81', lon: '12.68', name: 'Bar Centrale', address: { road: 'Piazza Roma', town: 'Frascati' } }] : [];
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
+    const feats = /frascati/i.test(q) ? [{ geometry: { coordinates: [12.68, 41.81] }, properties: { name: 'Bar Centrale', street: 'Piazza Roma', city: 'Frascati' } }] : [];
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: feats }), headers: { 'access-control-allow-origin': '*' } });
   });
+  await page.route('**/nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]', headers: { 'access-control-allow-origin': '*' } }));
   await page.addInitScript(() => { try { localStorage.setItem('rb.tour', '1'); } catch (e) {} });
   page.on('pageerror', e => errors.push(devName + ' pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|net::ERR|CORS request did not succeed/.test(m.text())) errors.push(devName + ' console: ' + m.text()); });
@@ -83,14 +84,14 @@ async function run(devName) {
   assert(await page.locator('.stopc .seg button:has-text("Giorno 2")').count() >= 1, 'E selettore giorno assente');
   await page.locator('.stopc input[type=time]').fill('10:30');
   await page.locator('.stopc .row:has-text("Tappa 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('.seg button', { hasText: 'Indirizzo' }).click(); await top().locator('#pp-q').fill('bar frascati'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
+  await top().locator('#pp-q').fill('bar frascati'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
   await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
   await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
   assert(/Bar Centrale/.test(await page.locator('.stopc').innerText()));
   /* dove si dorme: alla fine del giorno 1 cerco il luogo per indirizzo */
   assert.equal(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').count(), 1, 'E dove si dorme assente');
   await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('.seg button', { hasText: 'Indirizzo' }).click(); await top().locator('#pp-q').fill('frascati hotel'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
+  await top().locator('#pp-q').fill('frascati hotel'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
   await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
   await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
   assert(/Bar Centrale/.test(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').innerText()), 'E pernottamento non salvato');

@@ -438,41 +438,6 @@
   };
 
   /* ---------- ricerca luoghi (OpenStreetMap) ---------- */
-  var SEL = {
-    area: ['nwr["highway"="services"]', 'nwr["highway"="rest_area"]'],
-    hotel: ['nwr["tourism"~"^(hotel|motel|hostel|guest_house)$"]["name"]'],
-    ristorante: ['nwr["amenity"="restaurant"]["name"]'],
-    hd: ['nwr["shop"="motorcycle"]["name"~"harley",i]', 'nwr["shop"="motorcycle"]["brand"~"harley",i]'],
-    bar: ['nwr["amenity"~"^(cafe|bar|pub)$"]["name"]'],
-    agri: ['nwr["agritourism"="yes"]["name"]', 'nwr["tourism"="chalet"]["name"]']
-  };
-  L.overpassQuery = function (kind, lat, lng, radiusM) {
-    var sel = SEL[kind];
-    if (!sel || num(lat) === null || num(lng) === null) return null;
-    var r = Math.max(1000, Math.min(100000, Math.round(radiusM || 15000))), at = '(around:' + r + ',' + Number(lat).toFixed(5) + ',' + Number(lng).toFixed(5) + ');';
-    return '[out:json][timeout:25];(' + sel.map(function (s) { return s + at; }).join('') + ');out center tags 120;';
-  };
-  function addrOf(t) {
-    var street = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), city = t['addr:city'] || t['addr:suburb'] || '';
-    var a = [street, city].filter(Boolean).join(', ');
-    return a || t['addr:full'] || '';
-  }
-  L.parseOverpass = function (j, kind, lat, lng) {
-    var seen = {}, out = [];
-    ((j && j.elements) || []).forEach(function (e) {
-      var t = e.tags || {}, la = num(e.lat !== undefined ? e.lat : e.center && e.center.lat), lo = num(e.lon !== undefined ? e.lon : e.center && e.center.lon);
-      if (la === null || lo === null) return;
-      var name = String(t.name || t.brand || t.operator || '').trim();
-      if (!name && kind !== 'area') return;
-      var key = name.toLowerCase() + '|' + la.toFixed(3) + '|' + lo.toFixed(3);
-      if (seen[key]) return; seen[key] = 1;
-      var extra = kind === 'area' ? [t.operator && t.operator !== name ? t.operator : '', t.ref, t.highway === 'rest_area' ? 'rest area' : ''].filter(Boolean).join(' · ') : '';
-      out.push({ name: name, addr: addrOf(t) || extra, info: addrOf(t) ? extra : '', lat: +la.toFixed(6), lng: +lo.toFixed(6), kind: kind,
-        dist: num(lat) !== null && num(lng) !== null ? Math.round(L.haversine({ lat: +lat, lng: +lng }, { lat: la, lng: lo }) * 10) / 10 : null });
-    });
-    out.sort(function (a, b) { return (a.dist === null ? 1e9 : a.dist) - (b.dist === null ? 1e9 : b.dist); });
-    return out.slice(0, 80);
-  };
   function nomAddr(it) {
     var a = it.address || {}, street = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(' '),
       city = a.city || a.town || a.village || a.municipality || a.county || '';
@@ -488,39 +453,36 @@
     });
     return out;
   };
+  /* Photon (komoot, dati OpenStreetMap, gratis, nessuna chiave): risultati con posizione, ordinati per rilevanza/vicinanza */
+  function photonAddr(p) {
+    var street = [p.street || '', p.housenumber || ''].filter(Boolean).join(' '),
+      city = p.city || p.town || p.village || p.district || p.locality || p.county || '';
+    var s = [street, city].filter(Boolean).join(', ');
+    if (!s) s = [p.state, p.country].filter(Boolean).join(', ');
+    return s;
+  }
+  L.parsePhoton = function (j) {
+    var out = [], seen = {};
+    ((j && j.features) || []).forEach(function (f) {
+      var g = f.geometry || {}, c = g.coordinates || [], p = f.properties || {};
+      var lo = num(c[0]), la = num(c[1]);
+      if (la === null || lo === null) return;
+      var key = la.toFixed(5) + '|' + lo.toFixed(5);
+      if (seen[key]) return; seen[key] = 1;
+      var name = String(p.name || '').trim(), addr = photonAddr(p);
+      if (!name && !addr) return;
+      out.push({ name: name, addr: addr, lat: +la.toFixed(6), lng: +lo.toFixed(6) });
+    });
+    return out;
+  };
   L.parseReverse = function (it, lat, lng) {
     if (!it || it.error) return { name: '', addr: '', lat: +Number(lat).toFixed(6), lng: +Number(lng).toFixed(6) };
     return { name: String(it.name || '').trim(), addr: nomAddr(it), lat: +Number(lat).toFixed(6), lng: +Number(lng).toFixed(6) };
-  };
-  L.parseZones = function (j) {
-    var seen = {}, out = [];
-    ((j && j.elements) || []).forEach(function (e) {
-      var t = e.tags || {}, n = String(t.name || '').trim(), la = num(e.lat !== undefined ? e.lat : e.center && e.center.lat), lo = num(e.lon !== undefined ? e.lon : e.center && e.center.lon);
-      if (!n || la === null || lo === null || seen[n.toLowerCase()]) return;
-      seen[n.toLowerCase()] = 1; out.push({ name: n, lat: +la.toFixed(5), lng: +lo.toFixed(5) });
-    });
-    out.sort(function (a, b) { return a.name.localeCompare(b.name, 'it'); });
-    return out;
-  };
-  L.zonesQuery = function (lat, lng) {
-    return '[out:json][timeout:25];nwr["place"~"^(suburb|quarter)$"]["name"](around:12000,' + Number(lat).toFixed(5) + ',' + Number(lng).toFixed(5) + ');out center tags 120;';
   };
   /* punti di partenza predefiniti */
   L.FUNGO = { name: "Fungo dell'EUR", addr: 'Piazza Pakistan 1, Roma', kind: 'area', lat: 41.824428, lng: 12.462984 };
   /* concessionaria di riferimento del Chapter (coordinate dalla scheda Google Maps) */
   L.HD_STORE = { name: 'H-D Store Roma', addr: 'Via Pontina 583, 00128 Roma', kind: 'hd', lat: 41.7799579, lng: 12.4466032 };
-  L.CITIES = [
-    { name: 'Roma', lat: 41.9028, lng: 12.4964 }, { name: 'Milano', lat: 45.4642, lng: 9.19 }, { name: 'Napoli', lat: 40.8518, lng: 14.2681 },
-    { name: 'Firenze', lat: 43.7696, lng: 11.2558 }, { name: 'Bologna', lat: 44.4949, lng: 11.3426 }, { name: 'Torino', lat: 45.0703, lng: 7.6869 }
-  ];
-  L.ROME_ZONES = [
-    { name: 'EUR', lat: 41.8336, lng: 12.4708 }, { name: 'Centro storico', lat: 41.8986, lng: 12.4768 }, { name: 'Prati / Vaticano', lat: 41.9067, lng: 12.4604 },
-    { name: 'Trastevere', lat: 41.8896, lng: 12.4697 }, { name: 'San Giovanni / Appio', lat: 41.8858, lng: 12.5071 }, { name: 'Ostiense / Garbatella', lat: 41.8582, lng: 12.4871 },
-    { name: 'Magliana', lat: 41.84, lng: 12.435 }, { name: 'Aurelio', lat: 41.898, lng: 12.435 }, { name: 'Flaminio / Parioli', lat: 41.927, lng: 12.477 },
-    { name: 'Salario / Trieste', lat: 41.918, lng: 12.52 }, { name: 'Nomentano', lat: 41.92, lng: 12.53 }, { name: 'Tiburtino', lat: 41.91, lng: 12.543 },
-    { name: 'Prenestino', lat: 41.89, lng: 12.545 }, { name: 'Casilino / Torre Spaccata', lat: 41.87, lng: 12.58 }, { name: 'Tuscolano / Cinecittà', lat: 41.868, lng: 12.526 },
-    { name: 'Laurentino / Laurentina', lat: 41.79, lng: 12.475 }, { name: 'Monte Mario / Cassia', lat: 41.934, lng: 12.45 }, { name: 'Ostia', lat: 41.73, lng: 12.283 }
-  ];
 
   /* mappa Google del luogo dentro l'app (incorporamento senza chiave) e query per aprirlo in Google Maps: coordinate se presenti, altrimenti testo */
   L.placeQuery = function (p, txt) {
