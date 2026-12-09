@@ -97,14 +97,24 @@ async function newPage(browser, vp, level, log, errors) {
     const u = new URL(r.request().url()); net.push(u.pathname + u.search);
     let body;
     if (u.pathname === '/reverse') body = { name: '', display_name: 'Via Test 1, Roma', address: { road: 'Via Test', house_number: '1', city: 'Roma' } };
-    else { const q = (u.searchParams.get('q') || '').toLowerCase(); body = q.includes('milano') ? [{ lat: '45.4642', lon: '9.19', name: 'Milano', display_name: 'Milano, Lombardia', address: { city: 'Milano' } }] : q.includes('vuoto') ? [] : [{ lat: '41.85', lon: '12.51', name: '', display_name: 'Via Appia Nuova, Roma', address: { road: 'Via Appia Nuova', city: 'Roma' } }, { lat: '41.80', lon: '12.55', name: 'Bar Appia', display_name: 'Bar Appia, Roma', address: { road: 'Via Appia', house_number: '9', city: 'Roma' } }]; }
+    else { const q = (u.searchParams.get('q') || '').toLowerCase(); body = q.includes('nessunluogo') ? [] : q.includes('cafe in ladispoli') ? [{ lat: '41.955', lon: '12.09', name: 'Caffè del Mare', category: 'amenity', type: 'cafe', address: { road: 'Via del Mare', city: 'Ladispoli' } }, { lat: '41.96', lon: '12.10', name: 'Bar Lido', category: 'amenity', type: 'cafe', address: { city: 'Ladispoli' } }] : q.includes('milano') ? [{ lat: '45.4642', lon: '9.19', name: 'Milano', display_name: 'Milano, Lombardia', address: { city: 'Milano' } }] : q.includes('vuoto') ? [] : [{ lat: '41.85', lon: '12.51', name: '', display_name: 'Via Appia Nuova, Roma', address: { road: 'Via Appia Nuova', city: 'Roma' } }, { lat: '41.80', lon: '12.55', name: 'Bar Appia', display_name: 'Bar Appia, Roma', address: { road: 'Via Appia', house_number: '9', city: 'Roma' } }]; }
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
   });
   /* ricerca unica: la app interroga prima Photon (komoot, OSM) */
   await page.route('**/photon.komoot.io/**', r => {
     const u = new URL(r.request().url()); const q = (u.searchParams.get('q') || '').toLowerCase(); net.push('photon ' + q);
     let feats;
-    if (q.includes('milano')) feats = [{ geometry: { coordinates: [9.19, 45.4642] }, properties: { name: 'Milano', city: 'Milano', state: 'Lombardia' } }];
+    const tags = u.searchParams.getAll('osm_tag');
+    /* ricerca per tipo e zona: prima la zona (layer), poi i posti filtrati per etichetta OSM */
+    if (q.includes('nessunluogo')) feats = [];
+    else if (u.searchParams.getAll('layer').length && q.includes('ladispoli')) feats = [{ geometry: { coordinates: [12.08, 41.95] }, properties: { name: 'Ladispoli', osm_key: 'place', osm_value: 'town', state: 'Lazio', extent: [12.05, 41.97, 12.11, 41.93] } }];
+    else if (tags.length) { net.push('tags ' + tags.join(',') + ' bbox ' + u.searchParams.get('bbox'));
+      feats = q.includes('ladispoli') ? [
+        { geometry: { coordinates: [12.10, 41.96] }, properties: { name: 'Bar Lido', street: 'Lungomare', city: 'Ladispoli', osm_key: 'amenity', osm_value: 'cafe' } },
+        { geometry: { coordinates: [12.081, 41.951] }, properties: { name: 'Trattoria Sbagliata', city: 'Ladispoli', osm_key: 'amenity', osm_value: 'restaurant' } },
+        { geometry: { coordinates: [9.19, 45.46] }, properties: { name: 'Bar Milano', city: 'Milano', osm_key: 'amenity', osm_value: 'bar' } }]
+        : [{ geometry: { coordinates: [12.082, 41.952] }, properties: { name: 'Bar Centro', street: 'Piazza Rossellini', city: 'Ladispoli', osm_key: 'amenity', osm_value: 'bar' } }]; }
+    else if (q.includes('milano')) feats = [{ geometry: { coordinates: [9.19, 45.4642] }, properties: { name: 'Milano', city: 'Milano', state: 'Lombardia' } }];
     else if (q.includes('vuoto')) feats = [];
     else if (q.includes('albergo')) feats = [{ geometry: { coordinates: [12.47, 41.88] }, properties: { name: 'Albergo Lontano', street: 'Via Lunga', housenumber: '5', city: 'Roma' } }];
     else feats = [{ geometry: { coordinates: [12.51, 41.85] }, properties: { street: 'Via Appia Nuova', city: 'Roma' } }, { geometry: { coordinates: [12.55, 41.80] }, properties: { name: 'Bar Appia', street: 'Via Appia', housenumber: '9', city: 'Roma' } }];
@@ -150,16 +160,40 @@ async function newPage(browser, vp, level, log, errors) {
   await TOP().locator('button', { hasText: 'No, va bene così' }).click(); await wait(600);
   assert.ok((await TOP().textContent()).includes('Albergo Lontano')); step('destinazione scelta dalla tabella; a fine tappa chiede del giorno dopo (risposta No)');
 
-  /* tappa 1: ricerca per nome o indirizzo (con filtro tipo facoltativo) */
+  /* tappa 1: COSA (tipo) + DOVE (zona) */
   await TOP().locator('button', { hasText: 'Aggiungi' }).first().click(); await wait(200);
   await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(400);
-  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(100);
+  assert.strictEqual(await TOP().locator('.kchip.on').count(), 0, 'nessun tipo scelto in partenza'); assert.strictEqual(await TOP().locator('.kchip', { hasText: 'Altro' }).count(), 0, 'Altro non è un tipo cercabile');
+  assert.strictEqual(await TOP().locator('#pp-q').getAttribute('placeholder'), 'Cerca per nome o indirizzo');
+  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(150);
+  assert.strictEqual(await TOP().locator('.kchip[data-kind="bar"]').getAttribute('aria-pressed'), 'true');
+  assert.ok((await TOP().locator('#pp-q').getAttribute('placeholder')).includes('Ladispoli') && (await TOP().textContent()).includes('Dove?'), 'con il tipo il campo chiede dove');
+  await TOP().locator('#pp-q').fill('Ladispoli'); await TOP().locator('.pp-sf button').click(); await TOP().locator('.pp-r').first().waitFor(); await wait(300);
+  const names = await TOP().locator('.pp-r b').allTextContents();
+  assert.deepStrictEqual(names.slice(0, 3), ['Bar Centro', 'Caffè del Mare', 'Bar Lido'], 'risultati del tipo giusto, in zona, senza doppioni, dal più vicino: ' + names);
+  assert.ok(!names.some(n => /Sbagliata|Milano/.test(n)), 'scartati tipo sbagliato e fuori zona');
+  tt = await TOP().textContent(); assert.ok(tt.includes('Bar / caffè vicino a Ladispoli') && /0,\d km dal centro/.test(tt), 'intestazione e distanza');
+  assert.ok(net.some(x => x.startsWith('tags amenity:cafe,amenity:bar,amenity:pub bbox 1')), 'Photon filtrato per tipo e zona');
+  await page.screenshot({ path: SHOTS + '22b-tipo-dove.png' });
+  step('tipo + dove: Bar a Ladispoli, risultati convalidati e ordinati');
+  /* zona inesistente */
+  await TOP().locator('#pp-q').fill('nessunluogo'); await TOP().locator('.pp-sf button').click(); await wait(600);
+  assert.ok((await TOP().textContent()).includes('Non trovo «nessunluogo»') && (await TOP().textContent()).includes('Usa come indirizzo scritto')); step('zona non trovata: avviso chiaro e testo libero');
+  /* un secondo tocco toglie il tipo: si torna alla ricerca per nome */
+  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(150);
+  assert.strictEqual(await TOP().locator('.kchip.on').count(), 0); assert.strictEqual(await TOP().locator('#pp-q').getAttribute('placeholder'), 'Cerca per nome o indirizzo');
   await TOP().locator('#pp-q').fill('via appia'); await TOP().locator('.pp-sf button').click(); await wait(500);
-  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await wait(150);
+  await TOP().locator('.pp-r', { hasText: 'Bar Appia' }).click(); await wait(150); step('senza tipo: ricerca per nome o indirizzo');
+  await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(150);
+  await TOP().locator('#pp-q').fill('Ladispoli'); await TOP().locator('.pp-sf button').click(); await TOP().locator('.pp-r', { hasText: 'Bar Centro' }).waitFor();
+  await TOP().locator('.pp-r', { hasText: 'Bar Centro' }).click(); await wait(150);
+  assert.ok((await TOP().locator('#pp-vrf').textContent()).includes('Posizione trovata'));
   await TOP().locator('.sb.r').click(); await wait(700);
-  assert.ok((await TOP().textContent()).includes('Bar Appia')); step('tappa dalla ricerca unica');
+  assert.ok((await TOP().textContent()).includes('Bar Centro')); step('tappa scelta per tipo e zona');
   /* ricerca senza risultati: si può usare il testo scritto (convalida avvisa che manca la posizione) */
   await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(400);
+  assert.strictEqual(await TOP().locator('.kchip.on[data-kind="bar"]').count(), 1, 'riaprendo, il tipo salvato resta scelto');
+  await TOP().locator('.kchip.on').click(); await wait(150);
   await TOP().locator('#pp-q').fill('vuoto'); await TOP().locator('.pp-sf button').click(); await wait(500);
   assert.ok((await TOP().textContent()).includes('Nessun risultato') && (await TOP().textContent()).includes('Usa come indirizzo scritto'));
   await TOP().locator('.pp-r', { hasText: 'Usa come indirizzo scritto' }).click(); await wait(150);
@@ -170,7 +204,9 @@ async function newPage(browser, vp, level, log, errors) {
   /* tappa 2: mappa (ripiego) */
   await TOP().locator('button', { hasText: 'Aggiungi' }).first().click(); await wait(200);
   await rowByTitle('Tappa 2').click(); await page.waitForSelector('.pp'); await wait(500);
-  await TOP().locator('.seg button', { hasText: 'Mappa' }).click(); await page.waitForFunction(() => window.rbMap, null, { timeout: 8000 }); await wait(600);
+  /* la mappa è l'ultima possibilità: in fondo alla ricerca, con ritorno alla ricerca */
+  await TOP().locator('#pp-to-map').click(); await TOP().locator('#pp-to-search').waitFor(); await TOP().locator('#pp-to-search').click(); await TOP().locator('#pp-q').waitFor();
+  await TOP().locator('#pp-to-map').click(); await page.waitForFunction(() => window.rbMap, null, { timeout: 8000 }); await wait(600);
   assert.ok(await page.evaluate(() => !!window.rbMap && window.rbMap.getZoom() > 5)); await page.screenshot({ path: SHOTS + '23-mappa.png' });
   const before = await page.evaluate(() => window.rbMap.getCenter().lat);
   const box = await page.locator('.pp-map').boundingBox(); await page.mouse.move(box.x + 150, box.y + 150); await page.mouse.down(); await page.mouse.move(box.x + 150, box.y + 230, { steps: 8 }); await page.mouse.up(); await wait(400);

@@ -1,4 +1,4 @@
-/* Roadbook · scelta dei luoghi (ritrovo, tappe, destinazione): predefiniti, elenco a scalare, indirizzo, mappa */
+/* Roadbook · scelta dei luoghi (ritrovo, tappe, destinazione): predefiniti, ricerca per tipo e zona o per nome, mappa come ultima possibilità */
 (function () {
   'use strict';
   var RB = window.RB = window.RB || {}, h = RB.h, t = RB.t, L = window.RBL;
@@ -31,6 +31,36 @@
       return getJson(url, 12000).then(L.parsePhoton).then(function (r) {
         return r && r.length ? r : nominatimSearch(q);
       }, function () { return nominatimSearch(q); });
+    },
+    /* centro e confini di una città o zona («dove»): prima i luoghi abitati, poi qualsiasi risultato, infine Nominatim */
+    area: function (where) {
+      var base = PHOTON + '/api/?limit=1&lat=' + HOME.lat + '&lon=' + HOME.lng + '&q=' + encodeURIComponent(where);
+      function first(r) { return r && r.length ? r[0] : null; }
+      return getJson(base + '&layer=city&layer=district&layer=locality&layer=county', 12000).then(L.parsePhoton).then(first, function () { return null; })
+        .then(function (a) { return a || getJson(base, 12000).then(L.parsePhoton).then(first); })
+        .then(function (a) { return a || Promise.reject(new Error('none')); })
+        .catch(function () {
+          return getJson(NOMINATIM + '/search?format=jsonv2&limit=1&accept-language=' + lang() + '&q=' + encodeURIComponent(where), 15000).then(L.parseNominatim).then(first);
+        });
+    },
+    /* posti di un tipo (ristorante, albergo…) in una zona: Photon (zona e parola tipica) + Nominatim, uniti e controllati */
+    near: function (kind, where) {
+      return RB.geo.area(where).then(function (a) {
+        if (!a) return { area: null, list: [] };
+        var box = L.searchBox(a, a.ext), w = L.KIND_WORDS[kind], tags = L.KIND_TAGS[kind].map(function (x) { return '&osm_tag=' + encodeURIComponent(x); }).join('');
+        var ph = PHOTON + '/api/?limit=25&lat=' + a.lat + '&lon=' + a.lng + '&bbox=' + box.join(',') + tags + '&q=';
+        var vb = [box[0], box[3], box[2], box[1]].join(',');
+        var fails = 0;
+        function safe(pr) { return pr.then(null, function () { fails++; return []; }); }
+        return Promise.all([
+          safe(getJson(ph + encodeURIComponent(where), 12000).then(L.parsePhoton)),
+          safe(getJson(ph + encodeURIComponent(w[1]), 12000).then(L.parsePhoton)),
+          safe(getJson(NOMINATIM + '/search?format=jsonv2&addressdetails=1&limit=30&accept-language=' + lang() + '&viewbox=' + vb + '&q=' + encodeURIComponent(w[0] + ' in ' + where), 15000).then(L.parseNominatim))
+        ]).then(function (lists) {
+          if (fails === 3) throw new Error('offline');
+          return { area: a, list: L.nearRank(lists, kind, a, box) };
+        });
+      });
     },
     reverse: function (lat, lng) {
       return getJson(NOMINATIM + '/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=' + lang() + '&lat=' + lat + '&lon=' + lng, 15000)
@@ -139,21 +169,27 @@
     return ctl;
   };
 
-  /* o: {title, kinds, withFungo (pulsanti rapidi Fungo dell'EUR e H-D Store Roma), value, onpick} */
+  /* o: {title, kinds, withFungo (pulsanti rapidi Fungo dell'EUR e H-D Store Roma), value, onpick}
+     ricerca in due parti: COSA (tipo, facoltativo) + DOVE (città o zona). Senza tipo si cerca per nome o indirizzo. La mappa è l'ultima possibilità. */
   RB.placePicker = function (o) {
-    var kinds = o.kinds || L.PLACE_KINDS, sel = o.value ? clean(o.value) : null, kind = (sel && kinds.indexOf(sel.kind) >= 0 ? sel.kind : kinds[0]);
+    var kinds = o.kinds || L.PLACE_KINDS, sel = o.value ? clean(o.value) : null;
+    /* tipo già scelto solo se è una categoria cercabile; altrimenti nessun tipo (ricerca per nome) */
+    var kind = sel && kinds.indexOf(sel.kind) >= 0 && L.isCategory(sel.kind) ? sel.kind : null;
     var mode = 'search', lastQ = '', map = null, ctl;
     var box = h('div', { class: 'pp' }), top = h('div'), pane = h('div', { class: 'pp-pane' }), sum = h('div', { class: 'pp-sum' });
 
-    function select(p) { sel = clean(p); sel.kind = p.kind || kind; drawSum(); scrollToConfirm(); }
+    function curKind() { return kind || 'altro'; }
+    function select(p) { sel = clean(p); sel.kind = p.kind || curKind(); drawSum(); scrollToConfirm(); }
     function scrollToConfirm() { setTimeout(function () { var v = document.getElementById('pp-vrf'); if (v && v.scrollIntoView) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30); }
     function markOn(btn) { Array.prototype.forEach.call(pane.querySelectorAll('.pp-r'), function (e) { e.classList.remove('on'); }); if (btn) btn.classList.add('on'); }
+    /* COSA: un tocco sceglie il tipo, un secondo tocco lo toglie */
     function kindBar() {
       var bar = h('div', { class: 'kbar' });
-      kinds.forEach(function (k) {
-        bar.appendChild(h('button', { type: 'button', class: 'kchip' + (k === kind ? ' on' : ''), onclick: function () {
-          var self = this; RB.feel('tap'); kind = k;
-          Array.prototype.forEach.call(bar.querySelectorAll('.kchip'), function (e) { e.classList.remove('on'); }); self.classList.add('on');
+      kinds.filter(L.isCategory).forEach(function (k) {
+        bar.appendChild(h('button', { type: 'button', class: 'kchip' + (k === kind ? ' on' : ''), 'aria-pressed': k === kind ? 'true' : 'false', 'data-kind': k, onclick: function () {
+          RB.feel('tap'); kind = kind === k ? null : k;
+          Array.prototype.forEach.call(bar.querySelectorAll('.kchip'), function (e) { var on = e.getAttribute('data-kind') === kind; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+          if (mode === 'search') drawPane();
         } }, RB.icon(KIND_ICON[k]), RB.kindLabel(k)));
       });
       return bar;
@@ -165,10 +201,14 @@
           h('button', { type: 'button', class: 'btn sec', onclick: function () { RB.feel('ok'); finish(Object.assign({}, L.FUNGO)); } }, RB.icon('pin'), L.FUNGO.name),
           h('button', { type: 'button', class: 'btn sec', onclick: function () { RB.feel('ok'); finish(Object.assign({}, L.HD_STORE)); } }, RB.icon('moto'), L.HD_STORE.name)));
       }
-      if (kinds.length > 1) { top.appendChild(h('div', { class: 'sm', style: 'padding:0 4px 4px' }, t('pp_type_opt'))); top.appendChild(kindBar()); }
-      top.appendChild(RB.seg([{ v: 'search', label: t('pp_tab_search') }, { v: 'map', label: t('pp_map') }], mode, function (v) { mode = v; drawPane(); }));
+      if (kinds.some(L.isCategory)) {
+        var kb = kindBar(); top.appendChild(h('div', { class: 'pp-lbl' }, t('pp_what'))); top.appendChild(kb);
+        /* tipo già scelto: il suo pulsante resta in vista */
+        setTimeout(function () { var on = kb.querySelector('.kchip.on'); if (on) kb.scrollLeft = Math.max(0, on.offsetLeft - kb.offsetLeft - 16); }, 0);
+      }
     }
     function status(txt, cls) { return h('div', { class: 'pp-st ' + (cls || '') }, txt); }
+    function kmTxt(km) { return t('pp_km', lang() === 'en' ? String(km) : String(km).replace('.', ',')); }
     /* riga di un risultato: valid=true mostra il segno ✓ (ha posizione: meteo, km e mappa funzioneranno) */
     function placeRow(p, valid) {
       var on = sel && sel.lat === p.lat && sel.lng === p.lng && sel.name === (p.name || '');
@@ -176,48 +216,73 @@
         h('span', { class: 'rt' }, h('b', null, p.name || p.addr || t('pk_area')), (p.name && p.addr) || p.info ? h('span', null, [p.name ? p.addr : '', p.info].filter(Boolean).join(' · ')) : null),
         valid ? h('span', { class: 'pp-ok', 'aria-label': t('pp_valid'), title: t('pp_valid') }, RB.icon('check')) : null);
     }
+    /* ultima possibilità: la mappa */
+    function toMap() {
+      return h('button', { type: 'button', class: 'btn sec pp-tomap', id: 'pp-to-map', onclick: function () { RB.feel('tap'); mode = 'map'; drawPane(); } }, RB.icon('pin'), t('pp_to_map'));
+    }
 
-    /* --- Ricerca unica: per nome o indirizzo, con tasto Cerca che convalida la richiesta --- */
+    /* --- Ricerca: COSA (tipo) + DOVE, oppure per nome/indirizzo; il tasto Cerca convalida la richiesta --- */
     function paneSearch() {
-      var d = h('div'), inp = h('input', { id: 'pp-q', type: 'search', placeholder: t('pp_search_all'), autocomplete: 'off', maxlength: 120, enterkeyhint: 'search' });
+      var cat = L.isCategory(kind);
+      var d = h('div'), inp = h('input', { id: 'pp-q', type: 'search', placeholder: cat ? t('pp_where') : t('pp_search_all'), 'aria-label': cat ? t('pp_where') : t('pp_search_all'), autocomplete: 'off', maxlength: 120, enterkeyhint: 'search' });
       inp.value = lastQ;
       var res = h('div', { class: 'list', style: 'margin-top:10px' });
       function run() {
         var q = inp.value.trim(); lastQ = q;
         if (q.length < 3) { RB.toast(t('pp_min'), 'err'); inp.focus(); return; }
+        if (inp.blur) inp.blur();
         RB.clear(res); res.appendChild(status(t('pp_loading')));
+        if (cat) {
+          var k = kind;
+          RB.geo.near(k, q).then(function (x) {
+            if (!res.parentNode || k !== kind) return;
+            RB.clear(res);
+            if (!x.area) { res.appendChild(status(t('pp_area_none', q), 'er')); res.appendChild(textRow(q)); return; }
+            res.appendChild(status(x.list.length ? t('pp_near_found', RB.kindLabel(k), x.area.name || q) : t('pp_near_none')));
+            x.list.forEach(function (p) { p.kind = k; if (!p.name) p.name = RB.kindLabel(k); p.info = kmTxt(p.km); res.appendChild(placeRow(p, true)); });
+            res.appendChild(textRow(q));
+          }, function () {
+            if (!res.parentNode) return;
+            RB.clear(res); res.appendChild(status(t('pp_offline'), 'er')); res.appendChild(textRow(q));
+          });
+          return;
+        }
         var bias = sel && L.hasCoords(sel) ? sel : null;
         RB.geo.search(q, bias).then(function (r) {
+          if (!res.parentNode) return;
           RB.clear(res);
-          r.forEach(function (p) { p.kind = kind; res.appendChild(placeRow(p, true)); });
-          res.appendChild(h('div', { class: 'pp-st' }, r.length ? t('pp_found', r.length) : t('pp_none')));
+          r.forEach(function (p) { p.kind = curKind(); res.appendChild(placeRow(p, true)); });
+          res.appendChild(status(r.length ? t('pp_found') : t('pp_none')));
           res.appendChild(textRow(q));
         }, function () {
+          if (!res.parentNode) return;
           RB.clear(res); res.appendChild(status(t('pp_offline'), 'er')); res.appendChild(textRow(q));
         });
       }
+      d.appendChild(h('div', { class: 'pp-lbl' }, cat ? t('pp_where_t') : t('pp_name_t')));
       d.appendChild(h('form', { class: 'pp-sf', onsubmit: function (e) { e.preventDefault(); run(); } },
         inp, h('button', { type: 'submit', class: 'btn pri sm2' }, RB.icon('search'), t('pp_search'))));
-      d.appendChild(h('p', { class: 'sm', style: 'padding:6px' }, t('pp_addr_help')));
+      d.appendChild(h('p', { class: 'sm', style: 'padding:6px' }, cat ? t('pp_where_help') : t('pp_name_help')));
       d.appendChild(res);
+      d.appendChild(toMap());
       if (lastQ) run();
       return d;
     }
     /* ripiego: usa il testo scritto, senza posizione (niente meteo né km) */
     function textRow(q) {
-      return h('button', { type: 'button', class: 'row pp-r', onclick: function () { RB.feel('tap'); select({ name: '', addr: q, kind: kind }); markOn(this); } },
+      return h('button', { type: 'button', class: 'row pp-r', onclick: function () { RB.feel('tap'); select({ name: '', addr: q, kind: curKind() }); markOn(this); } },
         h('span', { class: 'rt' }, h('b', null, t('pp_use_text')), h('span', null, q)),
         h('span', { class: 'pp-wa', 'aria-label': t('pp_novalid'), title: t('pp_novalid') }, '⚠'));
     }
 
     /* --- Mappa --- */
     function paneMap() {
-      var d = h('div'), mapEl = h('div', { class: 'pp-map' }), cross = h('div', { class: 'pp-x', 'aria-hidden': 'true' }), wrap = h('div', { class: 'pp-mw' }, mapEl, cross), msg = status(t('pp_map_help'));
+      var d = h('div', null, h('button', { type: 'button', class: 'btn sec pp-tomap', id: 'pp-to-search', style: 'margin:0 0 10px', onclick: function () { RB.feel('tap'); mode = 'search'; drawPane(); } }, RB.icon('search'), t('pp_back_search'))), mapEl = h('div', { class: 'pp-map' }), cross = h('div', { class: 'pp-x', 'aria-hidden': 'true' }), wrap = h('div', { class: 'pp-mw' }, mapEl, cross), msg = status(t('pp_map_help'));
       d.appendChild(wrap); d.appendChild(msg);
       d.appendChild(h('div', { class: 'pp-def', style: 'margin-top:10px' },
         h('button', { type: 'button', class: 'btn pri', id: 'pp-here', onclick: function () {
           if (!map) return; var c = map.getCenter(); msg.textContent = t('pp_loading');
-          RB.geo.reverse(c.lat, c.lng).then(function (p) { p.kind = kind; select(p); msg.textContent = t('pp_map_set'); });
+          RB.geo.reverse(c.lat, c.lng).then(function (p) { p.kind = curKind(); select(p); msg.textContent = t('pp_map_set'); });
         } }, RB.icon('pin'), t('pp_use_point')),
         h('button', { type: 'button', class: 'btn sec', onclick: function () {
           if (!navigator.geolocation || !map) { msg.textContent = t('pp_no_gps'); return; }

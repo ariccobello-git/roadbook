@@ -175,6 +175,31 @@ t('ricerca luoghi OSM', ()=>{
   assert.strictEqual(ph.length,2); assert.strictEqual(ph[0].name,'Colosseo'); assert.strictEqual(ph[0].addr,'Piazza del Colosseo 1, Roma'); assert.strictEqual(ph[0].lat,41.8902); assert.strictEqual(ph[1].addr,'Frascati');
   const pc=L.parsePhoton({features:[{geometry:{coordinates:[12.5,41.9]},properties:{name:'',state:'Lazio',country:'Italia'}}]}); assert.strictEqual(pc[0].addr,'Lazio, Italia');
   assert.deepStrictEqual(L.parsePhoton(null),[]); assert.deepStrictEqual(L.parsePhoton({}),[]);
+  /* ricerca per tipo e zona: etichetta OSM e confini conservati; riquadro limitato; solo il tipo giusto, in zona, senza doppioni, dal più vicino */
+  const pt=L.parsePhoton({features:[{geometry:{coordinates:[12.08,41.95]},properties:{name:'Ladispoli',osm_key:'place',osm_value:'town',extent:[12.04,41.98,12.12,41.93]}}]});
+  assert.strictEqual(pt[0].tag,'place:town'); assert.deepStrictEqual(pt[0].ext,[12.04,41.93,12.12,41.98]);
+  const nt=L.parseNominatim([{lat:'41.95',lon:'12.08',name:'Da Mario',category:'amenity',type:'restaurant',boundingbox:['41.94','41.96','12.07','12.09'],address:{city:'Ladispoli'}}]);
+  assert.strictEqual(nt[0].tag,'amenity:restaurant'); assert.deepStrictEqual(nt[0].ext,[12.07,41.94,12.09,41.96]);
+  assert.ok(L.isCategory('ristorante') && !L.isCategory('altro') && !L.isCategory(undefined)); assert.ok(L.kindMatch('bar','amenity:cafe') && !L.kindMatch('bar','amenity:restaurant') && !L.kindMatch('altro','amenity:cafe') && !L.kindMatch('bar',undefined));
+  L.PLACE_KINDS.filter(k=>k!=='altro').forEach(k=>{ assert.ok(L.KIND_TAGS[k].length && L.KIND_WORDS[k].length===2, 'tipo '+k); });
+  const c={lat:41.95,lng:12.08}, sb=L.searchBox(c,[12.07,41.94,12.09,41.96]);
+  assert.ok(sb[0]<=12.02 && sb[2]>=12.14 && sb[1]<=41.89 && sb[3]>=42.01, 'zona piccola allargata ad almeno ~6 km '+sb);
+  const big=L.searchBox(c,[10,40,14,44]); assert.ok(Math.abs(big[0]-(12.08-0.35))<1e-6 && Math.abs(big[3]-(41.95+0.35))<1e-6, 'zona enorme limitata '+big);
+  const nob=L.searchBox(c); assert.deepStrictEqual(nob,[12,41.87,12.16,42.03]);
+  assert.ok(L.inBox({lat:41.95,lng:12.08},sb) && !L.inBox({lat:45,lng:9},sb) && !L.inBox({addr:'x'},sb));
+  const r=L.nearRank([[
+    {name:'Lontano',lat:41.99,lng:12.12,tag:'amenity:restaurant',addr:'Via A'},
+    {name:'Vicino',lat:41.951,lng:12.081,tag:'amenity:restaurant',addr:'Via B'},
+    {name:'Bar sbagliato',lat:41.95,lng:12.08,tag:'amenity:cafe'},
+    {name:'Fuori zona',lat:45.46,lng:9.19,tag:'amenity:restaurant'},
+    {name:'Senza tipo',lat:41.95,lng:12.08}],[
+    {name:'vicino',lat:41.9512,lng:12.0812,tag:'amenity:restaurant'},
+    {name:'Stesso punto',lat:41.99001,lng:12.12001,tag:'amenity:restaurant'}]],'ristorante',c,sb);
+  assert.deepStrictEqual(r.map(x=>x.name),['Vicino','Lontano'],'filtro tipo/zona, doppioni e ordine: '+JSON.stringify(r)); assert.ok(r[0].km<r[1].km && r[0].km>=0 && r[0].addr==='Via B');
+  const hd=L.nearRank([[{name:'Moto Rossi',lat:41.951,lng:12.081,tag:'shop:motorcycle'},{name:'Harley-Davidson Roma',lat:41.97,lng:12.1,tag:'shop:motorcycle'}]],'hd',c,sb);
+  assert.strictEqual(hd[0].name,'Harley-Davidson Roma','i concessionari Harley prima');
+  assert.deepStrictEqual(L.nearRank(null,'bar',c,sb),[]); assert.deepStrictEqual(L.nearRank([[{name:'x',lat:41.95,lng:12.08,tag:'amenity:cafe'}]],'altro',c,sb),[]);
+  const many=[]; for(let i=0;i<30;i++) many.push({name:'R'+i,lat:41.95+i*0.001,lng:12.08,tag:'amenity:restaurant'}); assert.strictEqual(L.nearRank([many],'ristorante',c,sb).length,15,'massimo 15 risultati');
   assert.strictEqual(L.parseOsrm({code:'Ok',routes:[{distance:123456}]}),123); assert.strictEqual(L.parseOsrm({code:'NoRoute'}),null); assert.strictEqual(L.parseOsrm(null),null);
   assert.ok(L.osrmUrl([{lat:1,lng:2},{lat:3,lng:4}]).includes('2.000000,1.000000;4.000000,3.000000')); assert.strictEqual(L.osrmUrl([{lat:1,lng:2},{addr:'x'}]),null);
   assert.ok(L.FUNGO.lat>41.8&&L.HD_STORE.kind==='hd');

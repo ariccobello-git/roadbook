@@ -449,7 +449,12 @@
     (Array.isArray(arr) ? arr : []).forEach(function (it) {
       var la = num(it.lat), lo = num(it.lon);
       if (la === null || lo === null) return;
-      out.push({ name: String(it.name || '').trim(), addr: nomAddr(it), lat: +la.toFixed(6), lng: +lo.toFixed(6) });
+      var r = { name: String(it.name || '').trim(), addr: nomAddr(it), lat: +la.toFixed(6), lng: +lo.toFixed(6) };
+      if (it.category || it.class) r.tag = (it.category || it.class) + ':' + (it.type || '');
+      /* boundingbox Nominatim: [minLat, maxLat, minLon, maxLon] -> [minLon, minLat, maxLon, maxLat] */
+      var bb = it.boundingbox;
+      if (bb && bb.length === 4 && bb.every(function (v) { return num(v) !== null; })) r.ext = [+bb[2], +bb[0], +bb[3], +bb[1]];
+      out.push(r);
     });
     return out;
   };
@@ -471,9 +476,60 @@
       if (seen[key]) return; seen[key] = 1;
       var name = String(p.name || '').trim(), addr = photonAddr(p);
       if (!name && !addr) return;
-      out.push({ name: name, addr: addr, lat: +la.toFixed(6), lng: +lo.toFixed(6) });
+      var it = { name: name, addr: addr, lat: +la.toFixed(6), lng: +lo.toFixed(6) };
+      if (p.osm_key) it.tag = p.osm_key + ':' + (p.osm_value || '');
+      /* extent Photon: [minLon, maxLat, maxLon, minLat] -> [minLon, minLat, maxLon, maxLat] */
+      var e = p.extent;
+      if (e && e.length === 4 && e.every(function (v) { return num(v) !== null; })) it.ext = [Math.min(+e[0], +e[2]), Math.min(+e[1], +e[3]), Math.max(+e[0], +e[2]), Math.max(+e[1], +e[3])];
+      out.push(it);
     });
     return out;
+  };
+
+  /* ---------- ricerca per tipo e zona («cosa» + «dove») ---------- */
+  /* etichette OSM di ogni tipo di luogo; «altro» non ha categoria: si cerca per nome o indirizzo */
+  L.KIND_TAGS = {
+    area: ['amenity:fuel', 'highway:services', 'highway:rest_area'],
+    hotel: ['tourism:hotel', 'tourism:motel', 'tourism:guest_house'],
+    ristorante: ['amenity:restaurant'],
+    hd: ['shop:motorcycle'],
+    bar: ['amenity:cafe', 'amenity:bar', 'amenity:pub'],
+    agri: ['tourism:guest_house', 'tourism:chalet']
+  };
+  /* parola per Nominatim (frasi speciali in inglese) e parola per Photon (nomi italiani tipici) */
+  L.KIND_WORDS = {
+    area: ['fuel', 'area di servizio'], hotel: ['hotel', 'hotel'], ristorante: ['restaurant', 'ristorante'],
+    hd: ['motorcycle shop', 'harley'], bar: ['cafe', 'bar'], agri: ['guest house', 'agriturismo']
+  };
+  L.isCategory = function (k) { return !!L.KIND_TAGS[k]; };
+  L.kindMatch = function (k, tag) { return !!(L.KIND_TAGS[k] && tag && L.KIND_TAGS[k].indexOf(tag) >= 0); };
+  /* riquadro di ricerca [minLon, minLat, maxLon, maxLat] attorno alla zona: almeno ~6 km, al massimo ~35 km dal centro */
+  L.searchBox = function (c, ext) {
+    var MIN = 0.06, MAX = 0.35, PAD = 0.02, lat = +c.lat, lng = +c.lng;
+    var b = ext && ext.length === 4 ? [ext[0] - PAD, ext[1] - PAD, ext[2] + PAD, ext[3] + PAD] : [lng - 0.08, lat - 0.08, lng + 0.08, lat + 0.08];
+    function lim(lo, hi, mid) { return [Math.max(Math.min(lo, mid - MIN), mid - MAX), Math.min(Math.max(hi, mid + MIN), mid + MAX)]; }
+    var x = lim(b[0], b[2], lng), y = lim(b[1], b[3], lat);
+    return [+x[0].toFixed(5), +y[0].toFixed(5), +x[1].toFixed(5), +y[1].toFixed(5)];
+  };
+  L.inBox = function (p, b) { return L.hasCoords(p) && +p.lng >= b[0] && +p.lng <= b[2] && +p.lat >= b[1] && +p.lat <= b[3]; };
+  /* unisce i risultati delle fonti: solo il tipo giusto, dentro la zona, senza doppioni, dal più vicino al centro (max 15) */
+  L.nearRank = function (lists, kind, c, box) {
+    var out = [];
+    [].concat.apply([], lists || []).forEach(function (p) {
+      if (!p || !L.kindMatch(kind, p.tag) || !L.inBox(p, box)) return;
+      var d = L.haversine({ lat: +c.lat, lng: +c.lng }, { lat: +p.lat, lng: +p.lng }), nm = String(p.name || '').toLowerCase();
+      var dup = out.some(function (q) {
+        var dd = L.haversine({ lat: q.lat, lng: q.lng }, { lat: +p.lat, lng: +p.lng });
+        return dd < 0.04 || (nm && nm === String(q.name || '').toLowerCase() && dd < 0.3);
+      });
+      if (dup) return;
+      out.push({ name: p.name || '', addr: p.addr || '', lat: +p.lat, lng: +p.lng, km: +d.toFixed(1) });
+    });
+    out.sort(function (a, b) {
+      if (kind === 'hd') { var ha = /harley/i.test(a.name) ? 0 : 1, hb = /harley/i.test(b.name) ? 0 : 1; if (ha !== hb) return ha - hb; }
+      return a.km - b.km;
+    });
+    return out.slice(0, 15);
   };
   L.parseReverse = function (it, lat, lng) {
     if (!it || it.error) return { name: '', addr: '', lat: +Number(lat).toFixed(6), lng: +Number(lng).toFixed(6) };

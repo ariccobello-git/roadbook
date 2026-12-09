@@ -277,6 +277,8 @@ html[data-th=garage] .list,html[data-th=garage] .card,html[data-th=garage] .run,
 .pp-def .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .pp-pane{margin:10px 0}
 .pp-st{padding:10px 8px;color:var(--mu);font-size:14px}
+.pp-lbl{padding:2px 4px 6px;font-size:13px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+.pp-tomap{width:100%;margin-top:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .pp-st.er{color:var(--er)}
 .pp-sf{display:flex;gap:8px}
 .pp-sf input{flex:1;min-width:0;border:0;background:var(--fill);border-radius:10px;padding:10px 12px;outline:0;font-size:16px;color:var(--tx)}
