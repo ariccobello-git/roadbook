@@ -119,6 +119,8 @@
     wz_details_help: ["Tutto facoltativo: compila solo ciò che serve.", "All optional: fill in only what you need.", "Tout est facultatif : remplis seulement ce qu'il faut."],
     wz_details: ["Quota, posti, difficoltà", "Fee, places, difficulty", "Tarif, places, difficulté"],
     wz_empty: ["— da completare", "— to complete", "— à compléter"],
+    wz_sleep: ["Dove si dorme", "Where you sleep", "Où dormir"],
+    wz_daystarts: ["Orari di partenza dei giorni", "Daily start times", "Horaires de départ des jours"],
     wz_sum_help: ["Controlla e tocca una riga per modificarla.", "Check it and tap a line to edit it.", "Vérifie et touche une ligne pour la modifier."],
     wz_cancel_all: ["Annulla tutto", "Discard everything", "Tout annuler"],
     wz_cancel_msg: ["Perdi quello che hai inserito. Vuoi annullare?", "You'll lose what you entered. Discard?", "Tu perdras ce que tu as saisi. Annuler ?"],
