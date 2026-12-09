@@ -1,4 +1,4 @@
-// Procedura guidata "Nuovo Run" (5.6.0) su matrice di dispositivi. Uso: node wizard.test.js [nomeDispositivo|all]
+// Procedura guidata "Nuovo Run" (5.7.0) su matrice di dispositivi. Uso: node wizard.test.js [nomeDispositivo|all]
 // Variabili: BASE (default locale), ENGINE=native usa il motore vero del dispositivo (Safari/WebKit, Firefox) - serve su CI
 const pw = require(process.env.PW || 'playwright');
 const assert = require('assert');
