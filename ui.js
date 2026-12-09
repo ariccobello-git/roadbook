@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB = window.RB || {};
-  RB.RELEASE = '5.5.0';
+  RB.RELEASE = '5.6.0';
 
   /* ---------- DOM sicuro: i testi sono sempre nodi di testo, mai HTML ---------- */
   function add(el, kids) {
@@ -132,7 +132,7 @@
     items.forEach(function (it) {
       if (!it) return;
       box.appendChild(h('button', { type: 'button', class: 'row act' + (it.danger ? ' dng' : ''), onclick: function () { RB.feel('tap'); ctl.close(true); if (it.fn) setTimeout(it.fn, 60); } },
-        h('span', { class: 'rt' }, it.label)));
+        h('span', { class: 'rt' }, h('b', null, it.label), it.sub ? h('span', null, it.sub) : null)));
     });
     ctl = RB.sheet({ title: title, content: box, cls: 'menu' });
     return ctl;

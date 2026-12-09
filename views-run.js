@@ -603,11 +603,185 @@
   /* nuovo Run: da zero oppure copiando l'ultimo (come "duplica evento" delle app di eventi) */
   RB.newRun = function () {
     var last = RB.runs().filter(function (r) { return r.status !== 'annullato' && isPast(r); }).sort(function (a, b) { return new Date(b.run_date) - new Date(a.run_date); })[0];
-    if (!last) { RB.runForm(null); return; }
     RB.menu(t('new_run'), [
-      { label: t('nr_scratch'), fn: function () { RB.runForm(null); } },
-      { label: t('nr_copy', last.title), fn: function () { RB.runForm(last.id, { clone: true }); } }]);
+      { label: t('nr_wizard'), sub: t('nr_wizard_d'), fn: function () { RB.runWizard(); } },
+      { label: t('nr_scratch'), sub: t('nr_scratch_d'), fn: function () { RB.runForm(null); } },
+      last ? { label: t('nr_copy', last.title), fn: function () { RB.runForm(last.id, { clone: true }); } } : null]);
   };
+  /* ---------- procedura guidata: crea un Run una domanda alla volta, poi riepilogo e conferma (5.6.0) ---------- */
+  function stopOut2(s) {
+    var o = { time: s.time || '', name: String(s.name || '').trim(), addr: String(s.addr || '').trim(), kind: s.kind || 'altro', day: s.day || 1 };
+    if (RBL.hasCoords(s)) { o.lat = s.lat; o.lng = s.lng; }
+    return o;
+  }
+  RB.runWizard = function () {
+    var last = RB.runs().filter(function (r) { return r.status !== 'annullato'; }).sort(function (a, b) { return new Date(b.run_date) - new Date(a.run_date); })[0];
+    var startISO = nextSunday9();
+    if (last) { var lh = new Date(last.run_date), d = new Date(startISO); d.setHours(lh.getHours(), lh.getMinutes(), 0, 0); startISO = d.toISOString(); }
+    var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], dest: null, fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '' };
+    var STEPS = 7, step = 0, ctl;
+    function hasData() { return !!(String(wz.title).trim() || wz.meeting || wz.dest || wz.stops.length || wz.notes); }
+    /* legge i campi di testo del passo corrente senza validare, per non perderli tornando indietro o annullando */
+    function syncInputs() {
+      if (document.getElementById('wz-title') != null) wz.title = RB.val('wz-title');
+      if (document.getElementById('wz-dt')) { var v = RB.val('wz-dt'); if (v) wz.dt = v; }
+      if (document.getElementById('wz-fee') != null) { wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc'); }
+    }
+
+    /* ogni passo: titolo, nodo del contenuto e, per avanzare, una funzione che salva i dati e dice se sono validi */
+    function stepTitle() {
+      return RB.field(t('f_title'), RB.input('wz-title', wz.title, { ph: t('f_title_ph'), max: 80 }));
+    }
+    function commitTitle() { wz.title = RB.val('wz-title'); if (!wz.title) { RB.toast(t('wz_need_title'), 'err'); return false; } return true; }
+
+    function stepDate() {
+      var box = h('div', null,
+        h('div', { class: 'list' }, RB.field(t('f_datetime'), RB.input('wz-dt', wz.dt, { type: 'datetime-local' }))),
+        h('div', { class: 'list', style: 'margin-top:12px' }, h('div', { class: 'row' }, h('span', { class: 'rt' }, h('b', null, t('days_count')), h('span', null, t('wz_days_help'))),
+          h('button', { type: 'button', class: 'ib', 'aria-label': '-', onclick: function () { if (wz.days > 1) { wz.days--; render(); } } }, '−'),
+          h('b', { id: 'wz-days', style: 'min-width:24px;text-align:center' }, String(wz.days)),
+          h('button', { type: 'button', class: 'ib', 'aria-label': '+', onclick: function () { if (wz.days < 30) { wz.days++; render(); } } }, '+'))));
+      return box;
+    }
+    function commitDate() { var v = RB.val('wz-dt'); if (!v) { RB.toast(t('wz_need_date'), 'err'); return false; } wz.dt = v; wz.stops.forEach(function (s) { if (s.day > wz.days) s.day = wz.days; }); return true; }
+
+    function stepMeeting() {
+      return h('div', null,
+        RB.placeRow({ label: t('meeting'), kinds: ['area', 'bar', 'hd', 'altro'], withFungo: true, get: function () { return wz.meeting; }, set: function (p) { wz.meeting = p; } }),
+        h('p', { class: 'sm', style: 'padding:8px 10px 0' }, t('wz_meeting_help')));
+    }
+
+    function stopCard2(s, i) {
+      var holder = h('div', { class: 'stopc' });
+      var head = h('div', { class: 'stop-h' },
+        h('input', { type: 'time', '.value': s.time || '', 'aria-label': t('stop_time'), oninput: function (e) { s.time = e.target.value; } }),
+        h('button', { type: 'button', class: 'ib', 'aria-label': t('delete'), onclick: function () { wz.stops.splice(wz.stops.indexOf(s), 1); render(); } }, RB.icon('x')));
+      holder.appendChild(head);
+      if (wz.days > 1) holder.appendChild(RB.seg((function () { var o = [], d; for (d = 1; d <= wz.days; d++) o.push({ v: String(d), label: t('day_n', d) }); return o; })(), String(s.day || 1), function (v) { s.day = +v; }));
+      holder.appendChild(RB.placeRow({ label: t('wz_stop_n', i + 1), kinds: RBL.PLACE_KINDS, get: function () { return s.name || s.addr ? s : null; },
+        set: function (p) { s.name = p.name; s.addr = p.addr; s.kind = p.kind; s.lat = p.lat; s.lng = p.lng; } }));
+      return holder;
+    }
+    function stepStops() {
+      var box = h('div', null);
+      box.appendChild(h('p', { class: 'sm', style: 'padding:0 10px 10px' }, t('wz_stops_help')));
+      if (!wz.stops.length) box.appendChild(h('p', { class: 'sm', style: 'padding:0 10px 10px', id: 'wz-nostop' }, t('stops_none')));
+      wz.stops.forEach(function (s, i) { box.appendChild(stopCard2(s, i)); });
+      box.appendChild(h('button', { type: 'button', class: 'btn sec', id: 'wz-addstop', style: 'margin-top:4px', onclick: function () { if (wz.stops.length < 40) { wz.stops.push({ name: '', addr: '', kind: 'altro', time: '', day: wz.days }); render(); } } }, RB.icon('plus'), t('wz_add_stop')));
+      return box;
+    }
+
+    function stepDest() {
+      return h('div', null,
+        RB.placeRow({ label: t('destination'), kinds: RBL.PLACE_KINDS, get: function () { return wz.dest; }, set: function (p) { wz.dest = p; } }),
+        h('p', { class: 'sm', style: 'padding:8px 10px 0' }, t('wz_dest_help')));
+    }
+
+    function stepDetails() {
+      var box = h('div', null,
+        h('p', { class: 'sm', style: 'padding:0 10px 10px' }, t('wz_details_help')),
+        h('div', { class: 'list' },
+          RB.field(t('run_fee') + ' (€)', RB.input('wz-fee', wz.fee, { type: 'number', mode: 'decimal', step: '0.01', min: 0, ph: t('run_fee_ph') })),
+          RB.field(t('max_places'), RB.input('wz-max', wz.max, { type: 'number', mode: 'numeric', min: 1, ph: t('no_limit') })),
+          RB.field(t('signup_until'), RB.input('wz-until', wz.until, { type: 'datetime-local' }))));
+      box.appendChild(RB.secT(t('difficulty')));
+      box.appendChild(RB.seg([{ v: 'facile', label: t('diff_facile') }, { v: 'media', label: t('diff_media') }, { v: 'impegnativa', label: t('diff_impegnativa') }], wz.difficulty, function (v) { wz.difficulty = v; }));
+      box.appendChild(h('div', { class: 'list', style: 'margin-top:14px' }, RB.field(t('f_notes'), h('textarea', { id: 'wz-desc', maxlength: 1500, '.value': wz.notes }))));
+      return box;
+    }
+    function commitDetails() {
+      wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc');
+      if (wz.until && new Date(wz.until) > new Date(wz.dt)) { RB.toast(t('e_until_after'), 'err'); return false; }
+      return true;
+    }
+
+    function sumRow(label, value, toStep, miss) {
+      return RB.row({ title: label, sub: value || t('wz_empty'), cls: miss ? 'need' : '', onclick: function () { step = toStep; render(); } });
+    }
+    function stepSummary() {
+      var box = h('div', null), miss = RBL.runMissing({ title: wz.title, run_date: wz.dt, meeting: wz.meeting });
+      box.appendChild(h('p', { class: 'sm', style: 'padding:0 10px 10px' }, t('wz_sum_help')));
+      var when = wz.dt ? RB.fmt.full(wz.dt) + ' · ' + RB.fmt.time(new Date(wz.dt)) + (wz.days > 1 ? ' · ' + t('wz_days_n', wz.days) : '') : '';
+      var L1 = h('div', { class: 'list' });
+      L1.appendChild(sumRow(t('f_title'), wz.title, 0, miss.indexOf('title') >= 0));
+      L1.appendChild(sumRow(t('f_datetime'), when, 1, miss.indexOf('date') >= 0));
+      L1.appendChild(sumRow(t('meeting'), wz.meeting ? RB.placeLabel(wz.meeting) : '', 2, miss.indexOf('meeting') >= 0));
+      L1.appendChild(sumRow(t('stops'), wz.stops.filter(function (s) { return s.name || s.addr; }).map(function (s) { return (s.time ? s.time + ' ' : '') + (s.name || s.addr); }).join(' · '), 3, false));
+      L1.appendChild(sumRow(t('destination'), wz.dest ? RB.placeLabel(wz.dest) : '', 4, false));
+      box.appendChild(L1);
+      var bits = [];
+      if (wz.fee) bits.push(RB.fmt.money(wz.fee));
+      if (wz.max) bits.push(wz.max + ' ' + t('max_places').toLowerCase());
+      if (wz.until) bits.push(t('signup_until') + ': ' + RB.fmt.full(wz.until));
+      bits.push(t('diff_' + wz.difficulty));
+      var L2 = h('div', { class: 'list', style: 'margin-top:12px' });
+      L2.appendChild(sumRow(t('wz_details'), bits.join(' · '), 5, false));
+      if (wz.notes) L2.appendChild(RB.row({ title: t('f_notes'), sub: wz.notes, go: false }));
+      box.appendChild(L2);
+      if (miss.length) box.appendChild(h('div', { class: 'banner wa', style: 'margin-top:12px' }, t('need_t') + ' ' + miss.map(function (k) { return t('need_' + k); }).join(', ')));
+      else if (!wz.dest) box.appendChild(h('div', { class: 'banner wa', style: 'margin-top:12px' }, t('advice_list', t('need_dest'))));
+      /* tre scelte */
+      var btns = h('div', { style: 'margin-top:18px' },
+        h('button', { type: 'button', class: 'btn pri', id: 'wz-publish', onclick: function () { doPublish(this); } }, t('publish')),
+        h('button', { type: 'button', class: 'btn sec', id: 'wz-draft', style: 'margin-top:10px', onclick: function () { doSave('bozza', this); } }, t('save_draft')),
+        h('button', { type: 'button', class: 'btn', id: 'wz-cancel', style: 'margin-top:10px;color:var(--er)', onclick: cancelAll }, t('wz_cancel_all')));
+      box.appendChild(btns);
+      return box;
+    }
+
+    var DEFS = [
+      { t: 'wz_s_title', node: stepTitle, commit: commitTitle },
+      { t: 'wz_s_date', node: stepDate, commit: commitDate },
+      { t: 'wz_s_meeting', node: stepMeeting },
+      { t: 'wz_s_stops', node: stepStops },
+      { t: 'wz_s_dest', node: stepDest },
+      { t: 'wz_s_details', node: stepDetails, commit: commitDetails },
+      { t: 'wz_s_summary', node: stepSummary }
+    ];
+
+    function payload(status) {
+      return { id: null, title: wz.title, run_date: new Date(wz.dt).toISOString(), meeting_point: '', destination: '', meeting: wz.meeting, dest: wz.dest, days: wz.days, route_public: false,
+        description: wz.notes, km: '', difficulty: wz.difficulty, route_url: wz.url || '', nav_tool: 'google', status: status, max_participants: wz.max, fee: String(wz.fee || '').replace(',', '.'), causale: '',
+        rooms: [], extras: [], installments: [], starter_id: '', signup_until: wz.until ? new Date(wz.until).toISOString() : '', day_starts: {},
+        stops: wz.stops.filter(function (s) { return String(s.name || '').trim() || String(s.addr || '').trim(); }).map(stopOut2) };
+    }
+    function doSave(status, btn) {
+      RB.act(btn, function () { return RB.geo.withTimes(payload(status)).then(function (q) { return RB.write('rc_run_save', { p: q }); }); }, status === 'bozza' ? t('draft_saved') : t('published')).then(function (x) {
+        if (!x || !x.ok) return;
+        ctl.close(true);
+        if (status === 'programmato' && x.id) RB.waAskRun(x.id, wz.title, payload('programmato').run_date);
+      });
+    }
+    function doPublish(btn) {
+      var miss = RBL.runMissing({ title: wz.title, run_date: wz.dt, meeting: wz.meeting });
+      if (miss.length) { RB.toast(t('pub_missing_l', miss.map(function (k) { return t('need_' + k); }).join(', ')), 'err'); step = { title: 0, date: 1, meeting: 2 }[miss[0]]; render(); return; }
+      doSave('programmato', btn);
+    }
+    function cancelAll() {
+      RB.ask({ title: t('wz_cancel_all'), msg: t('wz_cancel_msg'), ok: t('wz_cancel_all'), no: t('wz_keep'), danger: true }).then(function (y) { if (y) ctl.close(); });
+    }
+
+    function render() {
+      var def = DEFS[step];
+      RB.clear(ctl.body);
+      var prog = h('div', { class: 'wiz-prog' }, h('div', { class: 'wiz-bar' }, h('i', { style: 'width:' + Math.round((step + 1) / STEPS * 100) + '%' })), h('span', null, t('wz_step', step + 1, STEPS)));
+      ctl.setTitle(t(def.t));
+      var content = def.node();
+      var nav = h('div', { class: 'wiz-nav' });
+      nav.appendChild(h('button', { type: 'button', class: 'btn sec', id: 'wz-back', onclick: function () { syncInputs(); if (step > 0) { step--; render(); } else cancelOrClose(); } }, step > 0 ? t('wz_back') : t('cancel')));
+      if (step < STEPS - 1) nav.appendChild(h('button', { type: 'button', class: 'btn pri', id: 'wz-next', onclick: function () { if (!def.commit || def.commit()) { step++; render(); } } }, t('wz_next')));
+      ctl.body.appendChild(prog); ctl.body.appendChild(content); ctl.body.appendChild(nav);
+      ctl.body.scrollTop = 0;
+    }
+    function cancelOrClose() { syncInputs(); if (!hasData()) ctl.close(); else cancelAll(); }
+
+    ctl = RB.sheet({ title: '', full: true, leftLabel: t('cancel'), cls: 'wiz' });
+    /* il tasto Annulla in alto chiede conferma se c'è già qualcosa */
+    var lb = ctl.el.querySelector('.sb.l'); if (lb) lb.onclick = function () { cancelOrClose(); };
+    render();
+    return ctl;
+  };
+
   /* l'organizzazione assegna sistemazione ed extra di ogni partecipante */
   RB.roomPicker = function (r, m, s) {
     var ctl, box = h('div');
