@@ -354,6 +354,18 @@
   L.KM_WARN = 500;
   L.ROAD_FACTOR = 1.25; /* stima: la strada è circa il 25% più lunga della linea d'aria */
   L.PLACE_KINDS = ['area', 'hotel', 'ristorante', 'hd', 'bar', 'agri', 'altro'];
+  /* soste in ordine cronologico: giorno 1, 2, 3…; nello stesso giorno le soste con l'ora vanno in ordine d'ora
+     (quelle senza ora restano dove sono), il pernottamento (end) chiude la giornata */
+  L.sortStops = function (list) {
+    var byDay = {}, out = [];
+    (list || []).forEach(function (s) { var d = parseInt(s && s.day, 10) || 1; (byDay[d] = byDay[d] || []).push(s); });
+    Object.keys(byDay).map(Number).sort(function (a, b) { return a - b; }).forEach(function (d) {
+      var reg = byDay[d].filter(function (s) { return !s.end; }), timed = reg.filter(function (s) { return s.time; }).sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); }), k = 0;
+      reg.forEach(function (s) { out.push(s.time ? timed[k++] : s); });
+      byDay[d].forEach(function (s) { if (s.end) out.push(s); });
+    });
+    return out;
+  };
   function num(v) { return v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v); }
   L.hasCoords = function (p) { return !!p && num(p.lat) !== null && num(p.lng) !== null; };
   L.haversine = function (a, b) {
@@ -1338,8 +1350,8 @@
       var lastOfDay = !arrivals.slice(k + 1).some(function (b) { return b.day === a.day; });
       if (a !== d && out.stops.length < 40) out.stops.push({ q: a.q, kind: a.kind, time: a.time, day: a.day, end: out.days > 1 && lastOfDay && a.day < out.days });
     });
-    out.stops.sort(function (a, b) { return a.day - b.day || (a.time && b.time ? a.time.localeCompare(b.time) : 0); });
     out.stops.forEach(function (s) { if (s.day > out.days) s.day = out.days; });
+    out.stops = L.sortStops(out.stops);
     out.notes = rest.join('\n').slice(0, 1500);
     ['title', 'date', 'time', 'meeting', 'dest', 'km', 'fee', 'max', 'until', 'difficulty', 'url'].forEach(function (k) { if (out[k]) out.found.push(k); });
     if (out.stops.length) out.found.push('stops');

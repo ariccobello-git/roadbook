@@ -655,10 +655,10 @@
     function stopCard2(s, i) {
       var holder = h('div', { class: 'stopc' });
       var head = h('div', { class: 'stop-h' },
-        h('input', { type: 'time', '.value': s.time || '', 'aria-label': t('stop_time'), oninput: function (e) { s.time = e.target.value; } }),
+        h('input', { type: 'time', '.value': s.time || '', 'aria-label': t('stop_time'), oninput: function (e) { s.time = e.target.value; }, onblur: function () { var o = wz.stops; wz.stops = RBL.sortStops(o); if (wz.stops.some(function (x, k) { return x !== o[k]; })) render(); } }),
         h('button', { type: 'button', class: 'ib', 'aria-label': t('delete'), onclick: function () { wz.stops.splice(wz.stops.indexOf(s), 1); render(); } }, RB.icon('x')));
       holder.appendChild(head);
-      if (wz.days > 1) holder.appendChild(RB.seg((function () { var o = [], d; for (d = 1; d <= wz.days; d++) o.push({ v: String(d), label: t('day_n', d) }); return o; })(), String(s.day || 1), function (v) { s.day = +v; }));
+      if (wz.days > 1) holder.appendChild(RB.seg((function () { var o = [], d; for (d = 1; d <= wz.days; d++) o.push({ v: String(d), label: t('day_n', d) }); return o; })(), String(s.day || 1), function (v) { s.day = +v; render(); }));
       holder.appendChild(RB.placeRow({ label: t('wz_stop_n', i + 1), kinds: RBL.PLACE_KINDS, get: function () { return s.name || s.addr ? s : null; },
         set: function (p) { s.name = p.name; s.addr = p.addr; s.kind = p.kind; s.lat = p.lat; s.lng = p.lng; } }));
       return holder;
@@ -667,8 +667,10 @@
       var box = h('div', null);
       box.appendChild(h('p', { class: 'sm', style: 'padding:0 10px 10px' }, t('wz_stops_help')));
       if (!wz.stops.length) box.appendChild(h('p', { class: 'sm', style: 'padding:0 10px 10px', id: 'wz-nostop' }, t('stops_none')));
+      wz.stops = RBL.sortStops(wz.stops);
       wz.stops.forEach(function (s, i) { box.appendChild(stopCard2(s, i)); });
-      box.appendChild(h('button', { type: 'button', class: 'btn sec', id: 'wz-addstop', style: 'margin-top:4px', onclick: function () { if (wz.stops.length < 40) { wz.stops.push({ name: '', addr: '', kind: 'altro', time: '', day: wz.days }); render(); } } }, RB.icon('plus'), t('wz_add_stop')));
+      /* la nuova tappa parte dal giorno 1, o dal giorno dell'ultima tappa già inserita, e va in coda */
+      box.appendChild(h('button', { type: 'button', class: 'btn sec', id: 'wz-addstop', style: 'margin-top:4px', onclick: function () { if (wz.stops.length < 40) { var last = wz.stops[wz.stops.length - 1]; wz.stops.push({ name: '', addr: '', kind: 'altro', time: '', day: Math.min(last ? last.day || 1 : 1, wz.days) }); render(); } } }, RB.icon('plus'), t('wz_add_stop')));
       /* più giorni: dove si dorme alla fine di ogni giorno (tranne l'ultimo, che è la destinazione) */
       if (wz.days > 1) {
         box.appendChild(RB.secT(t('wz_sleep')));
@@ -799,7 +801,7 @@
       /* soste ordinarie + "dove si dorme" alla fine di ogni giorno (pernottamento) */
       var ends = [];
       Object.keys(wz.ends).forEach(function (k) { var e = wz.ends[k]; if (e && (String(e.name || '').trim() || String(e.addr || '').trim())) ends.push(e); });
-      var out = wz.stops.filter(function (s) { return String(s.name || '').trim() || String(s.addr || '').trim(); }).concat(ends).map(stopOut2);
+      var out = RBL.sortStops(wz.stops.filter(function (s) { return String(s.name || '').trim() || String(s.addr || '').trim(); }).concat(ends)).map(stopOut2);
       var dayStarts = {}; Object.keys(wz.dayStarts).forEach(function (k) { if (+k >= 2 && +k <= wz.days && wz.dayStarts[k]) dayStarts[k] = wz.dayStarts[k]; });
       return { id: null, title: wz.title, run_date: new Date(wz.dt).toISOString(), meeting_point: '', destination: '', meeting: wz.meeting, dest: wz.dest, days: wz.days, route_public: !!wz.pub,
         description: wz.notes, km: wz.km || '', difficulty: wz.difficulty, route_url: wz.url || '', nav_tool: wz.nav || 'google', status: status, max_participants: wz.max, fee: String(wz.fee || '').replace(',', '.'), causale: wz.pay.causale || '',
@@ -1186,7 +1188,7 @@
         panel.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('pin'), title: t('day_start'), sub: from ? RB.placeLabel(from) : t('pp_choose'), go: false })));
       }
       panel.appendChild(RB.secT(t('stops'), h('span', { style: 'display:flex;gap:6px' }, h('button', { type: 'button', class: 'btn ghost sm2', id: 'rf-gpx', onclick: function () { RB.gpxPick(function (g) { g.stops.forEach(function (p) { if (stops.length < 40) stops.push({ time: '', name: p.name, addr: '', kind: 'altro', lat: p.lat, lng: p.lng, day: d, end: false }); }); if (g.km && !ST.kmTouched) { var kk = document.getElementById('rf-km'); if (kk && !kk.value) kk.value = g.km; } drawPanel(); RB.toast(t('x2_gpx_ok', g.stops.length)); }); } }, 'GPX'), h('button', { type: 'button', class: 'btn ghost sm2', onclick: function () { if (stops.length < 40) { stops.push({ time: '', name: '', addr: '', kind: 'altro', day: d, end: false }); drawPanel(); } } }, RB.icon('plus'), t('add')))));
-      var mine = stops.filter(function (s) { return s.day === d && !s.end; });
+      var mine = RBL.sortStops(stops.filter(function (s) { return s.day === d && !s.end; }));
       if (!mine.length) panel.appendChild(h('p', { class: 'sm', style: 'padding:0 6px' }, t('stops_none')));
       mine.forEach(function (s, i) { panel.appendChild(stopCard(s, i)); });
       if (!last) {
@@ -1317,7 +1319,7 @@
         if (url && !RB.safeUrl(url)) { RB.toast(t('e_link_non_valido'), 'err'); return; }
         var out = [], d;
         for (d = 1; d <= ST.days; d++) {
-          stops.filter(function (s) { return s.day === d && !s.end && (s.name.trim() || s.addr.trim()); }).forEach(function (s) { out.push(stopOut(s)); });
+          RBL.sortStops(stops.filter(function (s) { return s.day === d && !s.end && (s.name.trim() || s.addr.trim()); })).forEach(function (s) { out.push(stopOut(s)); });
           var e = endStop(d); if (d < ST.days && e && (e.name || e.addr)) out.push(stopOut(e));
         }
         var p = { id: r ? r.id : null, title: title, run_date: new Date(dtv).toISOString(), meeting_point: '', destination: '', meeting: meeting, dest: dest, days: ST.days, route_public: ST.pub,
