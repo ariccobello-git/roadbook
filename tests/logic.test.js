@@ -480,4 +480,11 @@ t('Run in bozza: cosa manca per pubblicare', ()=>{
   assert.deepStrictEqual(L.runAdvice({dest:null}),['dest']); assert.deepStrictEqual(L.runAdvice({dest:{addr:'Roma'}}),[]); assert.deepStrictEqual(L.runAdvice({destination:'Ostia'}),[]);
   assert.strictEqual(L.statsMember([{id:'r1',status:'bozza',run_date:'2020-01-01'},{id:'r2',status:'concluso',run_date:'2020-02-01'}],[{run_id:'r2',member_id:'a',status:'si',checked_in:true}],'a',Date.UTC(2026,0,1)).rate,100,'bozza passata non conta');
 });
+t('Soste in ordine cronologico', ()=>{
+  const S=(n,day,time,end)=>({name:n,day,time:time||'',end:!!end});
+  const ord=L.sortStops([S('c',2,'10:00'),S('h1',1,'',true),S('b',1,'15:00'),S('x',1,''),S('a',1,'09:00'),S('d',2,'08:00')]).map(s=>s.name);
+  assert.deepStrictEqual(ord,['a','x','b','h1','d','c']);
+  assert.deepStrictEqual(L.sortStops([]),[]); assert.deepStrictEqual(L.sortStops(null),[]);
+  assert.deepStrictEqual(L.sortStops([{name:'z'},{name:'y',day:'1',time:'07:00'}]).map(s=>s.name),['z','y'],'giorno mancante = 1, senza ora resta al suo posto');
+});
 console.log(n+' test passati');

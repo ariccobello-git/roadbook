@@ -267,12 +267,12 @@ html[data-th=garage] .list,html[data-th=garage] .card,html[data-th=garage] .run,
 .row .chips{flex-wrap:wrap;justify-content:flex-end}
 
 /* selettore luoghi e Run multi-giorno */
-.kbar{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.kbar::-webkit-scrollbar{display:none}
-.kchip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:var(--fill);color:var(--tx);font-weight:600;font-size:15px;transition:background .2s,transform .15s}
+.kbar{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 10px}
+.kchip{flex:none;max-width:100%;text-align:left;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:var(--fill);color:var(--tx);font-weight:600;font-size:15px;transition:background .2s,transform .15s}
 .kchip:active{transform:scale(.96)}
 .kchip.on{background:var(--acc);color:#fff}
 .kchip .ic{width:16px;height:16px}
+@media (max-width:380px){.kchip{padding:7px 10px;font-size:14px;gap:5px}}
 .pp-def{display:flex;gap:8px;margin-bottom:10px}
 .pp-def .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .pp-pane{margin:10px 0}
