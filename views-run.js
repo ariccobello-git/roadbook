@@ -285,6 +285,8 @@
     if (na > 1) al.appendChild(h('button', { type: 'button', class: 'al-more', id: 'al-more', 'aria-label': RB.ui.alertsAll ? t('al_less') : t('al_more', na - 1), onclick: function () { RB.ui.alertsAll = !RB.ui.alertsAll; RB.feel('tap'); RB.refresh(); } },
       RB.ui.alertsAll ? t('al_less') : '+' + (na - 1)));
     if (na) root.appendChild(al);
+    var drs = RB.drafts.list();
+    if (drs.length) { root.appendChild(RB.secT(t('dr_title'))); var dl = h('div', { class: 'list', id: 'dr-list', style: 'margin-bottom:14px' }); drs.forEach(function (d) { dl.appendChild(RB.draftRow(d)); }); root.appendChild(dl); }
     if (!next.length) root.appendChild(RB.empty('run', t('no_runs'), RB.can('runs_edit') ? t('no_runs_staff') : t('no_runs_member')));
     /* vista Socio: il prossimo giro in grande, gli altri sotto in piccolo */
     var hero = RB.simpleView() ? next.filter(function (r) { return r.status === 'programmato'; })[0] : null;
@@ -310,6 +312,7 @@
     var chips = h('div', { class: 'chips nx-chips' }), wc = RB.wxChip(r);
     if (wc) chips.appendChild(wc);
     if (r.km) chips.appendChild(RB.chip(r.km + ' km', '', 'route'));
+    var cnt = RB.counts(RB.signupsOf(r.id)).total; if (cnt && !live) chips.appendChild(RB.chip(cnt + ' ' + t('persons') + (r.max_participants ? ' / ' + r.max_participants : ''), '', 'soci'));
     if (going && live) chips.appendChild(RB.chip(t('nx_going'), 'ok', 'check'));
     if (chips.children.length) card.appendChild(chips);
     if (live) {
@@ -324,6 +327,8 @@
     if (r.status === 'programmato') card.appendChild(h('div', { class: 'nx-me', onclick: stop }, respSeg(r)));
     return card;
   }
+
+  RB.nextHero = nextHero;
 
   /* ---------- dettaglio ---------- */
   RB.openRun = function (id) {
@@ -615,12 +620,15 @@
     if (s.end) o.end = true;
     return o;
   }
-  RB.runWizard = function () {
+  RB.runWizard = function (o) {
+    var draft = o && o.draft, auto;
     var last = RB.runs().filter(function (r) { return r.status !== 'annullato'; }).sort(function (a, b) { return new Date(b.run_date) - new Date(a.run_date); })[0];
     var startISO = nextSunday9();
     if (last) { var lh = new Date(last.run_date), d = new Date(startISO); d.setHours(lh.getHours(), lh.getMinutes(), 0, 0); startISO = d.toISOString(); }
     var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], ends: {}, dest: null, km: '', fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '', pub: false, nav: 'google', starter: null, dayStarts: {}, pay: { causale: '', rooms: [], extras: [], inst: [] } };
     var STEPS = 7, step = 0, ctl;
+    /* ripresa di una bozza salvata sul dispositivo */
+    if (draft && draft.data && draft.data.wz) { wz = Object.assign(wz, draft.data.wz); wz.pay = Object.assign({ causale: '', rooms: [], extras: [], inst: [] }, wz.pay); step = Math.max(0, Math.min(STEPS - 1, +draft.data.step || 0)); }
     function hasData() { return !!(String(wz.title).trim() || wz.meeting || wz.dest || wz.stops.length || wz.notes || wz.url || wz.km || wz.starter || wz.pay.rooms.length || wz.pay.extras.length || wz.pay.inst.length); }
     /* legge i campi di testo del passo corrente senza validare, per non perderli tornando indietro o annullando */
     function syncInputs() {
@@ -812,7 +820,7 @@
     function doSave(status, btn) {
       RB.act(btn, function () { return RB.geo.withTimes(payload(status)).then(function (q) { return RB.write('rc_run_save', { p: q }); }); }, status === 'bozza' ? t('draft_saved') : t('published')).then(function (x) {
         if (!x || !x.ok) return;
-        ctl.close(true);
+        auto.done(); ctl.close(true);
         if (status === 'programmato' && x.id) RB.waAskRun(x.id, wz.title, payload('programmato').run_date);
       });
     }
@@ -822,7 +830,7 @@
       doSave('programmato', btn);
     }
     function cancelAll() {
-      RB.ask({ title: t('wz_cancel_all'), msg: t('wz_cancel_msg'), ok: t('wz_cancel_all'), no: t('wz_keep'), danger: true }).then(function (y) { if (y) ctl.close(); });
+      RB.ask({ title: t('wz_cancel_all'), msg: t('wz_cancel_msg'), ok: t('wz_cancel_all'), no: t('wz_keep'), danger: true }).then(function (y) { if (y) { auto.discard(); ctl.close(); } });
     }
 
     function render() {
@@ -843,6 +851,8 @@
     /* il tasto Annulla in alto chiede conferma se c'è già qualcosa */
     var lb = ctl.el.querySelector('.sb.l'); if (lb) lb.onclick = function () { cancelOrClose(); };
     render();
+    /* ogni risposta resta sul dispositivo: si riprende dalla Home o dalla sezione Bozze */
+    auto = RB.autosave(ctl, { kind: 'wizard', draft: draft, read: function () { syncInputs(); return hasData() ? { title: String(wz.title).trim() || t('nr_wizard'), data: { wz: wz, step: step } } : null; } });
     return ctl;
   };
 
@@ -1010,8 +1020,9 @@
   };
 
   RB.runForm = function (id, opts) {
-    var r = id ? RB.run(id) : null;
-    if (r && opts && opts.clone) r = Object.assign({}, r, { id: null, status: 'programmato', run_date: nextSunday9(), km: r.km, formation: [], formation_published: false, title: r.title });
+    var seed = opts && opts.seed, auto;
+    var r = seed ? seed : id ? RB.run(id) : null;
+    if (r && !seed && opts && opts.clone) r = Object.assign({}, r, { id: null, status: 'programmato', run_date: nextSunday9(), km: r.km, formation: [], formation_published: false, title: r.title });
     var ST = { causale: r ? r.causale || '' : '', rooms: r ? RBL.rooms(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], extras: r ? RBL.extras(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], inst: r && !(opts && opts.clone) ? (r.installments || []).map(function (x) { return { due_on: String(x.due_on).slice(0, 10), pct: String(x.pct) }; }) : [], days: r ? RBL.runDays(r) : 1, day: 1, dismissed: {}, dismissedOver: {}, kmTouched: !!(r && r.km), pub: !!(r && r.route_public), starter: r ? r.starter_id || null : null, dayStarts: Object.assign({}, r && r.day_starts) };
     var meeting = r ? (r.meeting || (r.meeting_point ? { name: '', addr: r.meeting_point, kind: 'altro' } : null)) : null;
     var dest = r ? (r.dest || (r.destination ? { name: '', addr: r.destination, kind: 'altro' } : null)) : null;
@@ -1259,7 +1270,7 @@
     }
     var fields = h('div', { class: 'list' },
       RB.field(t('f_title'), RB.input('rf-title', r ? r.title : '', { ph: t('f_title_ph'), max: 80 })),
-      RB.field(t('f_datetime'), RB.input('rf-dt', RB.localInput(r ? r.run_date : nextSunday9()), { type: 'datetime-local' })),
+      RB.field(t('f_datetime'), RB.input('rf-dt', r ? (r.run_date ? RB.localInput(r.run_date) : '') : RB.localInput(nextSunday9()), { type: 'datetime-local' })),
       RB.field(t('distance') + ' (km)', kmInput),
       RB.field(t('run_fee') + ' (€)', RB.input('rf-fee', r && r.fee != null ? r.fee : '', { type: 'number', mode: 'decimal', step: '0.01', min: 0, ph: t('run_fee_ph') })),
       payHold);
@@ -1309,28 +1320,34 @@
     drawAll();
     ['rf-title', 'rf-dt'].forEach(function (id) { var el = fields.querySelector('#' + id); if (el) el.addEventListener('input', function () { if (id === 'rf-dt') ST.dateNeed = false; drawNeed(); }); });
     drawNeed();
+    /* tutti i dati del modulo, senza controlli: servono al salvataggio e alla bozza sul dispositivo */
+    function collect(st) {
+        var title = RB.val('rf-title'), dtv = RB.val('rf-dt'), url = RB.val('rf-url'), until = RB.val('rf-until'), out = [], d;
+        for (d = 1; d <= ST.days; d++) {
+          stops.filter(function (s) { return s.day === d && !s.end && (s.name.trim() || s.addr.trim()); }).forEach(function (s) { out.push(stopOut(s)); });
+          var e = endStop(d); if (d < ST.days && e && (e.name || e.addr)) out.push(stopOut(e));
+        }
+        return { id: r ? r.id : null, title: title, run_date: dtv ? new Date(dtv).toISOString() : '', meeting_point: '', destination: '', meeting: meeting, dest: dest, days: ST.days, route_public: ST.pub,
+          description: RB.val('rf-desc'), km: RB.val('rf-km'), difficulty: diff, route_url: url, nav_tool: nav, status: st, max_participants: RB.val('rf-max'), fee: RB.val('rf-fee').replace(',', '.'), causale: ST.causale, rooms: ST.rooms.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), extras: ST.extras.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), installments: ST.inst.map(function (x) { return { due_on: x.due_on, pct: String(x.pct).replace(',', '.') }; }), starter_id: ST.starter || '', signup_until: until ? new Date(until).toISOString() : '', day_starts: (function () { var o = {}, k; for (k in ST.dayStarts) if (+k >= 2 && +k <= ST.days && ST.dayStarts[k]) o[k] = ST.dayStarts[k]; return o; })(), stops: out };
+    }
     function save(st, btn) {
         var title = RB.val('rf-title'), dtv = RB.val('rf-dt');
         if (!title || !dtv) { RB.toast(t('e_dati_mancanti'), 'err'); return; }
         var url = RB.val('rf-url'), until = RB.val('rf-until');
         if (until && new Date(until) > new Date(dtv)) { RB.toast(t('e_until_after'), 'err'); return; }
         if (url && !RB.safeUrl(url)) { RB.toast(t('e_link_non_valido'), 'err'); return; }
-        var out = [], d;
-        for (d = 1; d <= ST.days; d++) {
-          stops.filter(function (s) { return s.day === d && !s.end && (s.name.trim() || s.addr.trim()); }).forEach(function (s) { out.push(stopOut(s)); });
-          var e = endStop(d); if (d < ST.days && e && (e.name || e.addr)) out.push(stopOut(e));
-        }
-        var p = { id: r ? r.id : null, title: title, run_date: new Date(dtv).toISOString(), meeting_point: '', destination: '', meeting: meeting, dest: dest, days: ST.days, route_public: ST.pub,
-          description: RB.val('rf-desc'), km: RB.val('rf-km'), difficulty: diff, route_url: url, nav_tool: nav, status: st, max_participants: RB.val('rf-max'), fee: RB.val('rf-fee').replace(',', '.'), causale: ST.causale, rooms: ST.rooms.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), extras: ST.extras.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), installments: ST.inst.map(function (x) { return { due_on: x.due_on, pct: String(x.pct).replace(',', '.') }; }), starter_id: ST.starter || '', signup_until: until ? new Date(until).toISOString() : '', day_starts: (function () { var o = {}, k; for (k in ST.dayStarts) if (+k >= 2 && +k <= ST.days && ST.dayStarts[k]) o[k] = ST.dayStarts[k]; return o; })(), stops: out };
+        var p = collect(st);
         RB.act(btn || ctl.right, function () { return RB.geo.withTimes(p).then(function (q) { return RB.write('rc_run_save', { p: q }); }); }, st === 'bozza' ? t('draft_saved') : draftMode ? t('published') : t('saved')).then(function (x) {
           if (!x || !x.ok) return;
-          ctl.close(true);
+          auto.done(); ctl.close(true);
           /* Run appena pubblicato: un tocco per avvisare il gruppo WhatsApp del Chapter */
           if (draftMode && st === 'programmato' && (x.id || p.id)) RB.waAskRun(x.id || p.id, title, p.run_date);
         });
     }
     var ctl = RB.sheet({ title: r && r.id ? t('edit_run') : t('new_run'), content: box, full: true, leftLabel: t('cancel'),
       right: { label: draftMode ? t('save_draft') : t('save'), fn: function () { save(draftMode ? 'bozza' : status); } } });
+    /* tutto ciò che si scrive resta sul dispositivo finché non si salva: chiudere o perdere la rete non cancella nulla */
+    auto = RB.autosave(ctl, { kind: 'form', draft: opts && opts.draft, read: function () { var p = collect(status); return { title: p.title || (p.id ? t('edit_run') : t('new_run')), data: p }; } });
     return ctl;
   };
   function stopOut(s) {

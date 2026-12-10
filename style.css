@@ -782,3 +782,31 @@ input,select,textarea{min-height:44px}
 .wiz-nav{display:flex;gap:10px;margin-top:20px}
 .wiz-nav .btn{flex:1;margin:0}
 .wiz .stopc{margin-bottom:12px}
+
+/* 6.0.0 · Home: blocchi in colonna, ottimizzati per il pollice */
+.hcard{margin:18px 0 0}
+.hc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 6px 8px}
+.hc-h h2{margin:0;font-size:13px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+.hc-h .chip{flex:none}
+#h-site>div:not(.hc-h){background:var(--gl);border:1px solid var(--gb);border-radius:24px;box-shadow:var(--sh);padding:14px 16px}
+.site-btn{margin-top:0}
+.site-btn span:last-child{margin-left:auto;font-size:18px}
+#chapter>.site-btn{margin-bottom:14px}
+/* avvisi: tutta la card si tocca; il pallino dice "non letto" */
+.notice{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;transition:transform .2s var(--sp)}
+.notice:active{transform:scale(.98)}
+.notice p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.notice.unread{border-color:var(--acc);padding-left:30px}
+.notice.unread b{font-weight:800}
+.nt-dot{position:absolute;left:12px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--er)}
+.nt-read p{white-space:pre-wrap;font-size:17px;line-height:1.45}
+#nt-more{margin-top:0}
+/* bozze sul dispositivo */
+.dr-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:10px 0 4px;padding:12px 14px;border-radius:20px;background:rgba(230,138,0,.13);border:1px solid rgba(230,138,0,.35)}
+.dr-b-t{display:flex;align-items:center;gap:10px;flex:1 1 220px;min-width:0}
+.dr-b-t .ic{flex:none;width:22px;height:22px;color:var(--wa)}
+.dr-b-t>span{display:flex;flex-direction:column;min-width:0}
+.dr-b-t>span>span{font-size:14px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr-b-a{display:flex;gap:8px;flex:none;margin-left:auto}
+.dr-acts{display:flex;align-items:center;gap:6px;flex:none}
+.dr-row .rt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

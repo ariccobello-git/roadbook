@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h;
-  RB.ui = { tab: 'run', runTab: 'next', q: '', memFilter: 'all', year: new Date().getFullYear(), payFilter: 'all' };
+  RB.ui = { tab: 'home', runTab: 'next', q: '', memFilter: 'all', year: new Date().getFullYear(), payFilter: 'all' };
   RB.views = {};
   RB.counts = RBL.counts;
 

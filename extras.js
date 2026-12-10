@@ -15,37 +15,38 @@
   RB.noticesLoad = function (force) {
     if (!RB.S.code || (!force && RB.notices.items && Date.now() - RB.notices.at < 120000)) return Promise.resolve();
     return RB.rpc('rc_notice_list', { p_code: RB.S.code }).then(function (r) {
-      if (r && r.ok) { var sig = JSON.stringify(r.items); var ch = sig !== JSON.stringify(RB.notices.items); RB.notices.items = r.items; RB.notices.at = Date.now(); if (ch && RB.ui && RB.ui.tab === 'run') RB.render(); }
+      if (r && r.ok) { var sig = JSON.stringify(r.items); var ch = sig !== JSON.stringify(RB.notices.items); RB.notices.items = r.items; RB.notices.members = r.members; RB.notices.at = Date.now(); if (ch && RB.ui && RB.ui.tab === 'home' && !document.querySelector('.sheet.in')) RB.render(); RB.refreshSheets(); }
     });
-  };
-  RB.noticesBlock = function () {
-    if (!RB.notices.items) { RB.noticesLoad(); return null; }
-    RB.noticesLoad();
-    if (!RB.notices.items.length) return null;
-    var box = h('div', { id: 'notices' });
-    RB.notices.items.slice(0, 3).forEach(function (n) {
-      box.appendChild(h('div', { class: 'notice' + (n.pinned ? ' pin' : '') }, h('b', null, (n.pinned ? '📌 ' : '') + n.title), n.body ? h('p', null, n.body) : null,
-        h('small', null, RB.fmt.dayShort(n.created_at))));
-    });
-    return box;
   };
   RB.noticeText = function (n) { return t('wa_notice', n.title, (n.body || '').trim(), RB.appUrl()).replace(/\n{3,}/g, '\n\n'); };
+  /* nuovo avviso o modifica: il testo resta in bozza sul dispositivo finché non si salva (6.0.0) */
+  RB.noticeEdit = function (n, draft, after) {
+    var dv = draft ? draft.data : null;
+    if (dv && dv.id && !n) n = (RB.notices.items || []).filter(function (x) { return x.id === dv.id; })[0] || null;
+    var ti = RB.input('nt-t', dv ? dv.title : n ? n.title : '', { max: 120, ph: t('x2_n_title') }), bo = h('textarea', { id: 'nt-b', maxlength: 1000, rows: 4, placeholder: t('x2_n_body') }); bo.value = dv ? dv.body || '' : n && n.body || '';
+    var pin = dv ? !!dv.pin : n ? !!n.pinned : false, days = dv ? dv.days : n && n.expires_at ? Math.max(1, Math.round((new Date(n.expires_at) - Date.now()) / 86400000)) : 14;
+    var d2 = RB.input('nt-d', days, { type: 'number', min: 1, mode: 'numeric' }), auto;
+    var c2 = RB.sheet({ title: n ? t('x2_n_edit') : t('x2_n_new'), leftLabel: t('cancel'), right: { label: t('save'), fn: function (cc) {
+      var v = (RB.val('nt-t') || '').trim(); if (!v) { RB.toast(t('e_dati_mancanti'), 'err'); return; } var bv = document.getElementById('nt-b').value;
+      RB.act(cc.right, function () { return RB.write('rc_notice_save', { p_id: n ? n.id : null, p_title: v, p_body: bv, p_pinned: pin, p_days: parseInt(RB.val('nt-d'), 10) || null }); }, t('saved')).then(function (x) {
+        if (x && x.ok) { auto.done(); cc.close(true); RB.noticesLoad(true).then(function () { if (after) after(); }); if (!n) askWa({ title: v, body: bv }); }
+      });
+    } }, content: h('div', null, h('div', { class: 'list' }, RB.field(t('x2_n_title'), ti), RB.field(t('x2_n_body'), bo), RB.field(t('x2_n_days'), d2)),
+      h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'pass' }, h('span', null, t('x2_n_pin')), RB.toggle(pin, function (on) { pin = on; })))) });
+    auto = RB.autosave(c2, { kind: 'notice', draft: draft, read: function () {
+      var tv = ti.value.trim(), bv = bo.value;
+      if (!tv && !bv.trim()) return null;
+      return { title: tv || t('x2_n_new'), data: { id: n ? n.id : null, title: ti.value, body: bv, pin: pin, days: d2.value } };
+    } });
+    return c2;
+  };
+  /* dopo la pubblicazione: un tocco per mandarlo anche sul gruppo WhatsApp del Chapter */
+  function askWa(n) {
+    RB.ask({ title: t('wa_ask_t'), msg: t('wa_ask_m'), ok: t('wa_send') }).then(function (y) { if (y) RB.waSend(RB.noticeText(n)); });
+  }
   RB.noticesManage = function () {
     var body = h('div'), ctl = RB.sheet({ title: t('x2_notices'), content: body, full: true, leftLabel: t('close') });
-    function edit(n) {
-      var ti = RB.input('nt-t', n ? n.title : '', { max: 120, ph: t('x2_n_title') }), bo = h('textarea', { id: 'nt-b', maxlength: 1000, rows: 4, placeholder: t('x2_n_body') }); bo.value = n && n.body || '';
-      var pin = n ? !!n.pinned : false, days = n && n.expires_at ? Math.max(1, Math.round((new Date(n.expires_at) - Date.now()) / 86400000)) : 14;
-      var d2 = RB.input('nt-d', days, { type: 'number', min: 1, mode: 'numeric' });
-      var c2 = RB.sheet({ title: n ? t('x2_n_edit') : t('x2_n_new'), leftLabel: t('cancel'), right: { label: t('save'), fn: function (cc) {
-        var v = (RB.val('nt-t') || '').trim(); if (!v) { RB.toast(t('e_dati_mancanti'), 'err'); return; } var bv = document.getElementById('nt-b').value;
-        RB.act(cc.right, function () { return RB.write('rc_notice_save', { p_id: n ? n.id : null, p_title: v, p_body: bv, p_pinned: pin, p_days: parseInt(RB.val('nt-d'), 10) || null }); }, t('saved')).then(function (x) { if (x && x.ok) { cc.close(true); RB.noticesLoad(true).then(draw); if (!n) askWa({ title: v, body: bv }); } });
-      } }, content: h('div', null, h('div', { class: 'list' }, RB.field(t('x2_n_title'), ti), RB.field(t('x2_n_body'), bo), RB.field(t('x2_n_days'), d2)),
-        h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'pass' }, h('span', null, t('x2_n_pin')), RB.toggle(pin, function (on) { pin = on; })))) });
-    }
-    /* dopo la pubblicazione: un tocco per mandarlo anche sul gruppo WhatsApp del Chapter */
-    function askWa(n) {
-      RB.ask({ title: t('wa_ask_t'), msg: t('wa_ask_m'), ok: t('wa_send') }).then(function (y) { if (y) RB.waSend(RB.noticeText(n)); });
-    }
+    function edit(n) { RB.noticeEdit(n, null, function () { RB.noticesLoad(true).then(draw); }); }
     function draw() {
       RB.clear(body);
       body.appendChild(h('button', { type: 'button', class: 'btn pri', id: 'nt-new', style: 'margin-top:0', onclick: function () { edit(null); } }, RB.icon('plus'), t('x2_n_new')));
@@ -53,8 +54,9 @@
       if (!items.length) { body.appendChild(h('div', { class: 'empty' }, h('b', null, t('x2_n_none')))); return; }
       var l = h('div', { class: 'list', style: 'margin-top:12px' });
       items.forEach(function (n) {
-        l.appendChild(RB.row({ title: n.title, sub: (n.expires_at ? t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : t('x2_n_always')), onclick: function () { edit(n); },
-          right: h('span', { class: 'nt-acts' }, h('button', { type: 'button', class: 'btn ghost sm2 nt-wa', 'aria-label': t('wa_send'), onclick: function (e) { e.stopPropagation(); RB.waSend(RB.noticeText(n)); } }, RB.icon('chat')), h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.ask({ title: t('x2_n_del'), msg: n.title, ok: t('delete'), danger: true }).then(function (y) { if (y) RB.write('rc_notice_delete', { p_id: n.id }).then(function () { RB.noticesLoad(true).then(draw); }); }); } }, RB.icon('x'))) }));
+        var rd = n.reads != null && RB.notices.members ? t('nt_reads_n', n.reads, RB.notices.members) : '';
+        l.appendChild(RB.row({ title: n.title, sub: (n.expires_at ? t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : t('x2_n_always')) + (rd ? ' · ' + rd : ''), onclick: function () { edit(n); },
+          right: h('span', { class: 'nt-acts' }, n.reads != null ? h('button', { type: 'button', class: 'btn ghost sm2 nt-rd', 'aria-label': t('nt_reads_t'), onclick: function (e) { e.stopPropagation(); RB.noticeReads(n); } }, RB.icon('check')) : null, h('button', { type: 'button', class: 'btn ghost sm2 nt-wa', 'aria-label': t('wa_send'), onclick: function (e) { e.stopPropagation(); RB.waSend(RB.noticeText(n)); } }, RB.icon('chat')), h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.ask({ title: t('x2_n_del'), msg: n.title, ok: t('delete'), danger: true }).then(function (y) { if (y) RB.write('rc_notice_delete', { p_id: n.id }).then(function () { RB.noticesLoad(true).then(draw); }); }); } }, RB.icon('x'))) }));
       });
       body.appendChild(l);
     }
