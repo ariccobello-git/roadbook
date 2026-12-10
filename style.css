@@ -810,3 +810,22 @@ input,select,textarea{min-height:44px}
 .dr-b-a{display:flex;gap:8px;flex:none;margin-left:auto}
 .dr-acts{display:flex;align-items:center;gap:6px;flex:none}
 .dr-row .rt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 6.0.0 selettore destinatari avviso */
+.aud-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.aud-chip{padding:5px 14px;border-radius:20px;font-size:13px;border:1.5px solid var(--bd);background:transparent;color:var(--tx);cursor:pointer;transition:all .15s}
+.aud-chip.sel{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.aud-search{width:100%;padding:8px 10px;background:var(--bg2);border:1px solid var(--bd);border-radius:8px 8px 0 0;color:var(--tx);font-size:13px;margin-top:8px}
+.aud-search::placeholder{color:var(--mu)}
+.aud-list{max-height:200px;overflow-y:auto;border:1px solid var(--bd);border-top:none;border-radius:0 0 8px 8px}
+.aud-row{display:flex;align-items:center;padding:7px 10px;border-bottom:1px solid var(--bd);gap:10px;cursor:pointer}
+.aud-row:last-child{border-bottom:none}
+.aud-row.off{opacity:.5}
+.aud-av{width:30px;height:30px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;color:var(--mu)}
+.aud-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.aud-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aud-role{font-size:11px;color:var(--mu)}
+.aud-chk{width:20px;height:20px;border-radius:4px;border:2px solid var(--bd);position:relative;flex-shrink:0;transition:all .15s}
+.aud-chk.on{background:var(--acc);border-color:var(--acc)}
+.aud-chk.on::after{content:'✓';position:absolute;top:-2px;left:3px;font-size:13px;color:#fff}
+.aud-count{margin-top:6px;font-size:12px;color:var(--acc);font-weight:600}
+.aud-box{margin-top:4px}

@@ -20,23 +20,107 @@
   };
   RB.noticeText = function (n) { return t('wa_notice', n.title, (n.body || '').trim(), RB.appUrl()).replace(/\n{3,}/g, '\n\n'); };
   /* nuovo avviso o modifica: il testo resta in bozza sul dispositivo finché non si salva (6.0.0) */
+  /* 6.0.0 destinatari: chip Tutti/Direttivo/Solo soci/Scegli + lista con spunte */
+  function audMembers(aud, sel) {
+    var profs = RB.profiles(), dirKeys = {};
+    profs.forEach(function (p) { if (p.in_direttivo) dirKeys[p.key] = true; });
+    var all = RB.members().filter(function (m) { return m.active; });
+    if (aud === 'dir') return all.filter(function (m) { return !!dirKeys[m.title]; });
+    if (aud === 'soci') return all.filter(function (m) { return !dirKeys[m.title]; });
+    if (aud === 'custom') return sel ? all.filter(function (m) { return sel.indexOf(m.id) >= 0; }) : [];
+    return all;
+  }
+  function audLabel(aud) { return ({ all: 'aud_all', dir: 'aud_dir', soci: 'aud_soci', custom: 'aud_custom' })[aud] || 'aud_all'; }
   RB.noticeEdit = function (n, draft, after) {
     var dv = draft ? draft.data : null;
     if (dv && dv.id && !n) n = (RB.notices.items || []).filter(function (x) { return x.id === dv.id; })[0] || null;
     var ti = RB.input('nt-t', dv ? dv.title : n ? n.title : '', { max: 120, ph: t('x2_n_title') }), bo = h('textarea', { id: 'nt-b', maxlength: 1000, rows: 4, placeholder: t('x2_n_body') }); bo.value = dv ? dv.body || '' : n && n.body || '';
     var pin = dv ? !!dv.pin : n ? !!n.pinned : false, days = dv ? dv.days : n && n.expires_at ? Math.max(1, Math.round((new Date(n.expires_at) - Date.now()) / 86400000)) : 14;
     var d2 = RB.input('nt-d', days, { type: 'number', min: 1, mode: 'numeric' }), auto;
+    /* destinatari */
+    var aud = dv ? (dv.audience || 'all') : n ? (n.audience || 'all') : 'all';
+    var selIds = dv ? (dv.recipients || []).slice() : n && n.recipients ? n.recipients.slice() : [];
+    var audBox = h('div', { class: 'aud-box', id: 'aud-box' }), cntEl = h('div', { class: 'aud-count', id: 'aud-cnt' });
+    function selectedIds() {
+      if (aud === 'all') return null;
+      var base = audMembers(aud, selIds);
+      var out = []; base.forEach(function (m) { if (selIds.indexOf(m.id) < 0) out.push(m.id); else out.push(m.id); });
+      return aud === 'custom' ? selIds.slice() : base.map(function (m) { return m.id; }).filter(function (id) { return selIds.indexOf(id) < 0; }).length === 0 ? null : base.filter(function (m) { return selIds.indexOf(m.id) >= 0; }).map(function (m) { return m.id; });
+    }
+    function recipientCount() {
+      if (aud === 'all') return RB.members().filter(function (m) { return m.active; }).length;
+      if (aud === 'custom') return selIds.length;
+      var base = audMembers(aud, selIds);
+      return base.filter(function (m) { return selIds.indexOf(m.id) >= 0; }).length;
+    }
+    function drawAud() {
+      RB.clear(audBox);
+      var chips = h('div', { class: 'aud-chips' });
+      ['all', 'dir', 'soci', 'custom'].forEach(function (k) {
+        var c = h('button', { type: 'button', class: 'aud-chip' + (aud === k ? ' sel' : ''), onclick: function () { aud = k; initSel(); drawAud(); } }, t(audLabel(k)));
+        chips.appendChild(c);
+      });
+      audBox.appendChild(chips);
+      if (aud !== 'all') {
+        var search = h('input', { type: 'text', class: 'aud-search', placeholder: t('aud_search'), id: 'aud-s' });
+        var mlist = h('div', { class: 'aud-list', id: 'aud-list' });
+        function drawList(filter) {
+          RB.clear(mlist);
+          var all = RB.members().filter(function (m) { return m.active; });
+          var profs = RB.profiles(), dirKeys = {};
+          profs.forEach(function (p) { if (p.in_direttivo) dirKeys[p.key] = true; });
+          all.sort(function (a, b) { return (a.last_name || '').localeCompare(b.last_name || '') || (a.first_name || '').localeCompare(b.first_name || ''); });
+          var shown = 0;
+          all.forEach(function (m) {
+            var isDir = !!dirKeys[m.title];
+            if (aud === 'dir' && !isDir && selIds.indexOf(m.id) < 0) return;
+            if (aud === 'soci' && isDir && selIds.indexOf(m.id) < 0) return;
+            var name = RB.fullName(m);
+            if (filter && name.toLowerCase().indexOf(filter.toLowerCase()) < 0) return;
+            var on = selIds.indexOf(m.id) >= 0;
+            var chk = h('div', { class: 'aud-chk' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false' });
+            var row = h('div', { class: 'aud-row' + (on ? '' : ' off'), onclick: function () {
+              var i = selIds.indexOf(m.id);
+              if (i >= 0) selIds.splice(i, 1); else selIds.push(m.id);
+              drawList(search.value.trim()); updateCnt();
+            } }, h('div', { class: 'aud-av' }, (m.first_name || '?')[0] + (m.last_name || '?')[0]),
+              h('div', { class: 'aud-info' }, h('span', { class: 'aud-name' }, name), h('span', { class: 'aud-role' }, RB.titleName(m.title))), chk);
+            mlist.appendChild(row);
+            shown++;
+          });
+          if (!shown) mlist.appendChild(h('div', { class: 'aud-row off', style: 'justify-content:center;opacity:.5' }, t('search_empty')));
+        }
+        search.oninput = function () { drawList(search.value.trim()); };
+        audBox.appendChild(search);
+        audBox.appendChild(mlist);
+        drawList('');
+      }
+      updateCnt();
+    }
+    function updateCnt() { var c = recipientCount(); RB.clear(cntEl); cntEl.textContent = t('aud_count', c); }
+    function initSel() {
+      var base = audMembers(aud, selIds);
+      if (aud === 'custom') { if (!selIds.length && !dv && !n) selIds.length = 0; return; }
+      selIds.length = 0;
+      base.forEach(function (m) { selIds.push(m.id); });
+    }
+    if (!selIds.length && aud !== 'custom') initSel();
+    if (aud === 'custom' && selIds.length === 0 && !dv && !n) { /* fresh custom: empty */ }
     var c2 = RB.sheet({ title: n ? t('x2_n_edit') : t('x2_n_new'), leftLabel: t('cancel'), right: { label: t('save'), fn: function (cc) {
       var v = (RB.val('nt-t') || '').trim(); if (!v) { RB.toast(t('e_dati_mancanti'), 'err'); return; } var bv = document.getElementById('nt-b').value;
-      RB.act(cc.right, function () { return RB.write('rc_notice_save', { p_id: n ? n.id : null, p_title: v, p_body: bv, p_pinned: pin, p_days: parseInt(RB.val('nt-d'), 10) || null }); }, t('saved')).then(function (x) {
+      if (aud !== 'all' && !selIds.length) { RB.toast(t('aud_no_sel'), 'err'); return; }
+      var saveAud = aud, saveRcp = aud === 'all' ? null : selIds.slice();
+      RB.act(cc.right, function () { return RB.write('rc_notice_save', { p_id: n ? n.id : null, p_title: v, p_body: bv, p_pinned: pin, p_days: parseInt(RB.val('nt-d'), 10) || null, p_audience: saveAud, p_recipients: saveRcp }); }, t('saved')).then(function (x) {
         if (x && x.ok) { auto.done(); cc.close(true); RB.noticesLoad(true).then(function () { if (after) after(); }); if (!n) askWa({ title: v, body: bv }); }
       });
-    } }, content: h('div', null, h('div', { class: 'list' }, RB.field(t('x2_n_title'), ti), RB.field(t('x2_n_body'), bo), RB.field(t('x2_n_days'), d2)),
-      h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'pass' }, h('span', null, t('x2_n_pin')), RB.toggle(pin, function (on) { pin = on; })))) });
+    } }, content: h('div', null, h('div', { class: 'list' }, RB.field(t('x2_n_title'), ti), RB.field(t('x2_n_body'), bo)),
+      h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'pass' }, h('span', null, t('aud_who')), null), audBox, cntEl),
+      h('div', { class: 'list', style: 'margin-top:10px' }, RB.field(t('x2_n_days'), d2), h('div', { class: 'pass' }, h('span', null, t('x2_n_pin')), RB.toggle(pin, function (on) { pin = on; })))) });
+    drawAud();
     auto = RB.autosave(c2, { kind: 'notice', draft: draft, read: function () {
       var tv = ti.value.trim(), bv = bo.value;
       if (!tv && !bv.trim()) return null;
-      return { title: tv || t('x2_n_new'), data: { id: n ? n.id : null, title: ti.value, body: bv, pin: pin, days: d2.value } };
+      return { title: tv || t('x2_n_new'), data: { id: n ? n.id : null, title: ti.value, body: bv, pin: pin, days: d2.value, audience: aud, recipients: selIds.slice() } };
     } });
     return c2;
   };
@@ -54,7 +138,7 @@
       if (!items.length) { body.appendChild(h('div', { class: 'empty' }, h('b', null, t('x2_n_none')))); return; }
       var l = h('div', { class: 'list', style: 'margin-top:12px' });
       items.forEach(function (n) {
-        var rd = n.reads != null && RB.notices.members ? t('nt_reads_n', n.reads, RB.notices.members) : '';
+        var rd = n.reads != null ? t('nt_reads_n', n.reads, n.target || RB.notices.members) : '';
         l.appendChild(RB.row({ title: n.title, sub: (n.expires_at ? t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : t('x2_n_always')) + (rd ? ' · ' + rd : ''), onclick: function () { edit(n); },
           right: h('span', { class: 'nt-acts' }, n.reads != null ? h('button', { type: 'button', class: 'btn ghost sm2 nt-rd', 'aria-label': t('nt_reads_t'), onclick: function (e) { e.stopPropagation(); RB.noticeReads(n); } }, RB.icon('check')) : null, h('button', { type: 'button', class: 'btn ghost sm2 nt-wa', 'aria-label': t('wa_send'), onclick: function (e) { e.stopPropagation(); RB.waSend(RB.noticeText(n)); } }, RB.icon('chat')), h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.ask({ title: t('x2_n_del'), msg: n.title, ok: t('delete'), danger: true }).then(function (y) { if (y) RB.write('rc_notice_delete', { p_id: n.id }).then(function () { RB.noticesLoad(true).then(draw); }); }); } }, RB.icon('x'))) }));
       });

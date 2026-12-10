@@ -15,7 +15,7 @@ function backend(page, log, who) {
     : { id: ID(2), first_name: 'Mario', last_name: 'Rossi', title: 'socio', active: true, perms: ['members_view'] };
   const now = Date.now(), iso = d => new Date(now + d).toISOString();
   const base = { days: 1, stops: [], dest: null, rooms: [], extras: [], installments: [], formation: [], formation_published: false, difficulty: 'media', nav_tool: 'google', started_at: null };
-  const st = { me, profiles: [], members, settings: { chapter: { name: 'Roma Chapter' } }, acks: [], halts: [], lost: [], payments: [],
+  const st = { me, profiles: [{ key: 'direttore', name: 'Direttore', perms: [], builtin: true, in_direttivo: true, rank: 2 }, { key: 'socio', name: 'Socio', perms: ['members_view'], builtin: true, in_direttivo: false, rank: 7 }], members, settings: { chapter: { name: 'Roma Chapter' } }, acks: [], halts: [], lost: [], payments: [],
     runs: [Object.assign({}, base, { id: ID(50), title: 'Giro dei Castelli', run_date: iso(5 * DAY), status: 'programmato', meeting: { name: 'Fungo EUR', addr: 'Roma', kind: 'altro', lat: 41.83, lng: 12.47 }, meeting_point: 'Fungo EUR', fee: '30', max_participants: 20 }),
       Object.assign({}, base, { id: ID(51), title: 'Lago di Bracciano', run_date: iso(-20 * DAY), status: 'concluso', meeting: null }),
       Object.assign({}, base, { id: ID(52), title: 'Bozza Abruzzo', run_date: iso(30 * DAY), status: 'bozza', meeting: null })],
@@ -34,7 +34,7 @@ function backend(page, log, who) {
     else if (fn === 'rc_weather_refresh' || fn === 'rc_weather_get') out = { ok: true, weather: null };
     else if (fn === 'rc_sos_poll') out = { ok: true, open: 0 };
     else if (fn === 'rc_pay_list') out = { ok: true, payments: [], receipts: [], expenses: [], claims: [] };
-    else if (fn === 'rc_notice_list') out = { ok: true, members: staff ? 2 : null, items: notices.map(n => Object.assign({}, n, { reads: staff ? n.reads : null })) };
+    else if (fn === 'rc_notice_list') out = { ok: true, members: staff ? 2 : null, items: notices.map(n => Object.assign({}, n, { audience: n.audience || 'all', recipients: staff ? (n.recipients || null) : null, target: staff ? (n.target || 2) : null, reads: staff ? n.reads : null })) };
     else if (fn === 'rc_notice_read') { const n = notices.find(x => x.id === body.p_id); if (n && !n.read_at) { n.read_at = new Date().toISOString(); n.reads++; } out = { ok: true, read_at: n && n.read_at }; }
     else if (fn === 'rc_notice_reads') out = staff ? { ok: true, items: [{ member_id: ID(2), read_at: iso(-DAY / 2) }, { member_id: ID(1), read_at: null }] } : { ok: false, error: 'forbidden' };
     else if (fn === 'rc_notice_save') out = { ok: true, id: ID(82) };
@@ -156,6 +156,38 @@ async function run(devName) {
   assert.equal((await drafts(page)).length, 1, 'H1 annulla ha scartato');
   await page.click('#dr-discard'); await page.waitForSelector('.sheet.in .ask'); await page.locator('.sheet.in .ask').last().locator('.btn.dng, .btn.pri').first().click(); await page.waitForTimeout(500);
   assert.equal((await drafts(page)).length, 0); assert.equal(await page.locator('#dr-banner').count(), 0); ok('H1 avviso in bozza, Scarta con conferma');
+
+  /* J. Destinatari: selezionare Direttivo, deselezionare un membro, salvare */
+  await page.evaluate(() => RB.noticeEdit(null)); await page.waitForSelector('#nt-t'); await page.fill('#nt-t', 'Riunione direttivo');
+  await page.waitForSelector('.aud-chips'); assert.equal(await page.locator('.aud-chip.sel').count(), 1, 'J1 un chip selezionato');
+  assert(/Tutti/.test(await page.locator('.aud-chip.sel').innerText()), 'J1 default = Tutti');
+  await page.locator('.aud-chip').nth(1).click(); await page.waitForSelector('.aud-list');
+  assert(/Direttivo/.test(await page.locator('.aud-chip.sel').innerText()), 'J1 chip Direttivo');
+  const rows = await page.locator('.aud-row').count(); assert(rows >= 1, 'J1 lista membri visibile: ' + rows);
+  assert(await page.locator('.aud-chk.on').count() >= 1, 'J1 almeno un membro selezionato');
+  const cnt = await page.locator('#aud-cnt').innerText(); assert(/\d+/.test(cnt), 'J1 contatore ' + cnt);
+  ok('J1 chip Direttivo: lista con spunte e contatore');
+  /* deselezionare il primo membro */
+  const before = await page.locator('.aud-chk.on').count();
+  await page.locator('.aud-row').first().click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('.aud-chk.on').count(), before - 1, 'J2 deselezionato');
+  ok('J2 deselezionare un membro');
+  /* chip Scegli: parte vuoto */
+  await page.locator('.aud-chip').nth(3).click(); await page.waitForSelector('.aud-list'); await page.waitForTimeout(200);
+  assert.equal(await page.locator('.aud-chk.on').count(), 0, 'J3 Scegli vuoto');
+  /* selezionare un membro */
+  await page.locator('.aud-row').first().click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('.aud-chk.on').count(), 1, 'J3 un membro scelto');
+  ok('J3 Scegli: lista vuota, poi un membro');
+  /* salvare con audience custom */
+  await page.locator('.sheet:has(#nt-t) .sb.r').click();
+  await page.waitForFunction(() => !document.getElementById('nt-t'), null, { timeout: 6000 });
+  const ns = log.filter(l => l.fn === 'rc_notice_save').pop();
+  assert.equal(ns.body.p_audience, 'custom', 'J4 audience salvata');
+  assert(Array.isArray(ns.body.p_recipients) && ns.body.p_recipients.length === 1, 'J4 recipients: ' + JSON.stringify(ns.body.p_recipients));
+  ok('J4 salvato con audience custom e 1 destinatario');
+  /* chiudi il dialogo WhatsApp se compare */
+  if (await page.locator('.sheet.in .ask').count()) { await page.locator('.sheet.in .ask .btn.sec, .sheet.in .sb.l').first().click(); await page.waitForTimeout(400); }
 
   /* I. Sito del Chapter anche in Altro; schede larghe abbastanza a 320 px */
   await page.click('.tab[data-tab=altro]'); await page.waitForSelector('#site-row'); assert.equal(await page.getAttribute('#site-row', 'href'), 'https://www.romachapter.com/');
