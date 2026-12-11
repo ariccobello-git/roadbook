@@ -103,6 +103,9 @@ button.row:active,a.row:active{background:var(--fill)}
 .seg{display:flex;background:var(--fill);border-radius:99px;padding:4px;gap:4px}
 .seg button{flex:1;min-height:40px;padding:8px 6px;border-radius:99px;font-weight:600;font-size:15px;color:var(--tx);transition:background .2s,box-shadow .2s;white-space:nowrap}
 .seg button.on{background:var(--solid,#fff);box-shadow:0 3px 10px rgba(0,0,0,.14);color:var(--acc-t)}
+.mem-sort{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:10px 0 12px}
+.mem-sort .sm{margin:0}
+.seg.mini button{min-height:34px;padding:5px 14px;font-size:14px}
 .seg.ac button.on[data-v=si]{background:var(--ok);color:#fff}
 .seg.ac button.on[data-v=forse]{background:var(--wa);color:#fff}
 .seg.ac button.on[data-v=no]{background:var(--er);color:#fff}

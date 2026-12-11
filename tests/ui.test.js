@@ -126,7 +126,7 @@ async function newPage(browser, vp, level, log, errors) {
   for (const w of ['Ritrovo', 'Piazzale Ostiense', 'Tappe', 'Partecipanti', 'Foto', 'Formazione', 'Annulla il Run']) assert.ok(txt.includes(w), 'manca ' + w);
   step('dettaglio Run completo (staff)');
   { const dt = await page.textContent('.sheet.in'); assert.ok(dt.includes('Singola 120,00') && dt.includes('Cena 25,00') && dt.includes('Unica soluzione'), 'prezzi sistemazioni, extra e piano');
-    await page.locator('.sheet.in .row:has-text("Dario Moretti") .chip:has-text("Sistemazione")').click(); await page.waitForTimeout(300);
+    await page.locator('.sheet.in .row:has-text("Moretti Dario") .chip:has-text("Sistemazione")').click(); await page.waitForTimeout(300);
     await tclick('.row:has-text("Singola")'); await page.waitForTimeout(300);
     let sg = log.filter(l => l.fn === 'rc_signup').pop(); assert.ok(sg.body.p_room === 's1' && sg.body.p_status === 'si' && sg.body.p_extras === undefined);
     await tclick('button[aria-label="+"]'); await tclick('button[aria-label="+"]'); await page.waitForTimeout(300);
@@ -186,6 +186,11 @@ async function newPage(browser, vp, level, log, errors) {
   /* soci */
   await page.click('.tab[data-tab=soci]'); await page.waitForSelector('.search input'); await page.waitForTimeout(300);
   const all = await page.locator('.list .row').count();
+  { const names = () => page.$$eval('.list .row .rt b', a => a.map(x => x.textContent));
+    assert.deepStrictEqual(await names(), ['Bianchi Marco', 'Verdi Laura', 'Neri Paolo', 'Rossi Giulia', 'Gialli Luca', 'Blu Sara', 'Conti Anna', 'Fontana Elena', 'Gatti Chiara', 'Moretti Dario', 'Riva Franco', 'Rossi Mario'], 'ordine per carica');
+    await page.click('.mem-sort .seg button[data-v=az]'); await page.waitForTimeout(150);
+    assert.deepStrictEqual(await names(), ['Bianchi Marco', 'Blu Sara', 'Conti Anna', 'Fontana Elena', 'Gatti Chiara', 'Gialli Luca', 'Moretti Dario', 'Neri Paolo', 'Riva Franco', 'Rossi Giulia', 'Rossi Mario', 'Verdi Laura'], 'ordine A-Z per cognome');
+    await page.click('.mem-sort .seg button[data-v=rank]'); await page.waitForTimeout(150); step('soci: per carica di default, A-Z per cognome'); }
   await page.fill('.search input', 'ross'); await page.waitForTimeout(200);
   assert.ok(await page.locator('.list .row').count() === 2, 'filtro'); step('ricerca soci');
   await page.fill('.search input', '');
@@ -220,7 +225,7 @@ async function newPage(browser, vp, level, log, errors) {
   const qt = await page.textContent('.view'); assert.ok(qt.includes('IT60 X054') && qt.includes('Come pagare') && qt.includes('Roma Chapter ASD') && qt.includes('Giro dei Castelli Romani') && !qt.includes('Quota annuale') && !qt.includes('Scadenza')); step('quote per Run: modalità e registro per Run');
   await page.screenshot({ path: SHOTS + '10-quote.png' });
   const mineTxt = (await page.textContent('.view')).replace(/\s/g, ' '); assert.ok(mineTxt.includes('Le mie quote') && mineTxt.includes('La mia quota') && mineTxt.includes('Unica soluzione') && mineTxt.includes('Causale: Quota Giro dei Castelli Romani') && mineTxt.includes('Quote dei prossimi Run') && mineTxt.includes('Singola 120,00 €'), 'le mie quote del Run a cui sono iscritto');
-  assert.ok(mineTxt.includes('Marco Bianchi') && mineTxt.includes('Presidente') && await page.locator('#who').count() === 1); step('quote informative + badge profilo in uso');
+  assert.ok(mineTxt.includes('Bianchi Marco') && mineTxt.includes('Presidente') && await page.locator('#who').count() === 1); step('quote informative + badge profilo in uso');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   /* profili di accesso (amministratore) */
@@ -262,7 +267,7 @@ async function newPage(browser, vp, level, log, errors) {
   [dl] = await Promise.all([page.waitForEvent('download'), tclick('text=Scarica modello Excel')]);
   wbx = XLSX.readFile(await dl.path()); assert.deepStrictEqual(wbx.SheetNames, ['Soci', 'Istruzioni', 'Ruoli']);
   const roles = XLSX.utils.sheet_to_json(wbx.Sheets['Ruoli'], { header: 1 }); assert.ok(roles.length === 12 && roles.some(r => r[0] === 'Tesoriere' && /soci/.test(r[1])) && roles.some(r => r[0] === 'Segreteria')); step('modello Excel con foglio Ruoli (profili personalizzati inclusi)');
-  assert.deepStrictEqual(XLSX.utils.sheet_to_json(wbx.Sheets['Soci'], { header: 1 })[0], ['Nome', 'Cognome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Data iscrizione', 'Scadenza HOG', 'Liberatoria', 'Note']);
+  assert.deepStrictEqual(XLSX.utils.sheet_to_json(wbx.Sheets['Soci'], { header: 1 })[0], ['Cognome', 'Nome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Data iscrizione', 'Scadenza HOG', 'Liberatoria', 'Note']);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   /* altro: lingua e temi */
@@ -279,7 +284,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.click('.seg button:has-text("Italiano")'); await page.click('.sw8 button[data-t=arancio]');
 
   /* persistenza sessione */
-  await page.reload(); await page.waitForSelector('#code'); assert.ok((await page.textContent('#resume')).includes('Continua come Marco Bianchi')); assert.ok((await page.textContent('#rel')).includes('Release ')); step('la schermata di accesso è sempre la pagina iniziale');
+  await page.reload(); await page.waitForSelector('#code'); assert.ok((await page.textContent('#resume')).includes('Continua come Bianchi Marco')); assert.ok((await page.textContent('#rel')).includes('Release ')); step('la schermata di accesso è sempre la pagina iniziale');
   await page.screenshot({ path: SHOTS + '47-login-ripresa.png' });
   await page.click('#resume'); await page.waitForSelector('.view'); assert.ok(!(await page.locator('#code').count())); step('sessione ricordata: un tocco per continuare');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -298,7 +303,7 @@ async function newPage(browser, vp, level, log, errors) {
   assert.strictEqual(await page.locator('button[aria-label="Nuovo Run"]').count(), 0); step('socio: nessun pulsante Nuovo Run');
   assert.deepStrictEqual(await page.$$eval('.tab', x => x.map(e => e.getAttribute('data-tab'))), ['home', 'run', 'meteo', 'quote', 'altro']); await page.waitForSelector('#nx .nx-me .seg'); step('socio: 5 schede (Home) e il prossimo Run in grande con la risposta');
   await page.click('.tab[data-tab=altro]'); await page.click('#sa-chapter'); await page.waitForSelector('.sheet.in #chapter'); await page.locator('.sheet.in #chapter .seg button:has-text("Soci")').click(); await page.waitForSelector('.sheet.in .search'); assert.strictEqual(await page.locator('button[aria-label="Nuovo socio"]').count(), 0);
-  await page.click('.sheet.in .list .row:has-text("Mario Rossi")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300); const mt = await page.textContent('.sheet.in'); assert.ok(!/Telefono|Invito|@/.test(mt)); step('socio: scheda senza telefono, email e inviti');
+  await page.click('.sheet.in .list .row:has-text("Rossi Mario")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300); const mt = await page.textContent('.sheet.in'); assert.ok(!/Telefono|Invito|@/.test(mt)); step('socio: scheda senza telefono, email e inviti');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('.tab[data-tab=quote]'); await page.waitForSelector('.view .list'); await page.waitForTimeout(300); { const qs = await page.textContent('.view'); assert.ok(qs.includes('Le mie quote') && qs.includes('Come pagare') && !qs.includes('Registro quote')); step('socio: vede le proprie quote per Run, nessun registro'); }
   await page.click('.tab[data-tab=altro]'); await page.waitForSelector('#sa-dealer'); await page.click('#sa-dealer'); await page.waitForSelector('.sheet.in a.row');
@@ -308,7 +313,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.screenshot({ path: SHOTS + '48-concessionaria.png' }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); step('concessionaria: chiama, WhatsApp, email, indirizzo, social (socio non modifica)');
   /* dati per le emergenze */
   await page.waitForSelector('#emg-row'); assert.ok((await page.textContent('#emg-row')).includes('Non ancora inseriti')); await page.click('#emg-row'); await page.waitForSelector('#em-cn');
-  { const tx = await page.textContent('.sheet.in'); assert.ok(tx.includes('Marco Bianchi') && tx.includes('Persona da avvisare') && tx.includes('Consenso') && tx.includes('Gruppo sanguigno')); assert.ok(!(await page.isVisible('#em-al')), 'dati facoltativi chiusi di default'); }
+  { const tx = await page.textContent('.sheet.in'); assert.ok(tx.includes('Bianchi Marco') && tx.includes('Persona da avvisare') && tx.includes('Consenso') && tx.includes('Gruppo sanguigno')); assert.ok(!(await page.isVisible('#em-al')), 'dati facoltativi chiusi di default'); }
   await page.screenshot({ path: SHOTS + '49-emergenza-form.png' });
   await tclick('#em-save'); await page.waitForTimeout(250); assert.ok(!log.some(l => l.fn === 'rc_emergency_save'), 'senza contatto non salva');
   await page.fill('#em-cn', 'Anna Bianchi'); await page.fill('#em-cp', '12'); await tclick('#em-save'); await page.waitForTimeout(250); assert.ok(!log.some(l => l.fn === 'rc_emergency_save'), 'telefono troppo corto');
@@ -339,7 +344,7 @@ async function newPage(browser, vp, level, log, errors) {
   ({ ctx, page, st } = await newPage(browser, M, 'seg', log, errors));
   await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); await page.waitForTimeout(400);
   await page.click('.tab[data-tab=soci]'); await page.waitForSelector('.search'); assert.strictEqual(await page.locator('button[aria-label="Nuovo socio"]').count(), 0);
-  await page.click('.list .row:has-text("Mario Rossi")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300);
+  await page.click('.list .row:has-text("Rossi Mario")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300);
   const sgt = await page.textContent('.sheet.in'); assert.ok(sgt.includes('Telefono') && sgt.includes('a@b.it') && !sgt.includes('Invito') && !sgt.includes('Modifica')); step('segreteria: vede telefono ed email, nessun invito né modifica');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('.tab[data-tab=quote]'); await page.waitForSelector('.view .list .row'); assert.ok((await page.textContent('.view')).includes('Come pagare')); assert.ok((await page.textContent('#who')).includes('Segreteria')); step('segreteria: quote come informazione + badge profilo');

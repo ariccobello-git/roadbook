@@ -107,7 +107,7 @@ async function run(devName) {
   await page.evaluate(() => RB.noticesManage()); await page.waitForSelector('.sheet.in .nt-rd');
   assert(/letto da 2 su 2/.test(await page.locator('.sheet.in .list').last().innerText()), 'C1 contatore');
   await page.locator('.sheet.in .nt-rd').first().click(); await page.waitForSelector('#nt-reads .kpis');
-  const rd = await page.locator('#nt-reads').innerText(); assert(/Mario Rossi/.test(rd) && /Laura Verdi/.test(rd) && /Non ancora letto/.test(rd), 'C1 elenco ' + rd);
+  const rd = await page.locator('#nt-reads').innerText(); assert(/Rossi Mario/.test(rd) && /Verdi Laura/.test(rd) && /Non ancora letto/.test(rd), 'C1 elenco ' + rd);
   await page.keyboard.press('Escape'); await page.waitForTimeout(350); await page.keyboard.press('Escape'); await page.waitForTimeout(400); ok('C1 tracciamento letture per chi gestisce gli avvisi');
 
   /* D. Aprire e chiudere un modulo senza toccarlo non lascia bozze */

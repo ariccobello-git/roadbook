@@ -33,7 +33,7 @@
     var btn = h('button', { type: 'button', class: 'btn pri', onclick: go }, t('enter'));
     var resumeBtn = null;
     if (resume) resumeBtn = h('button', { type: 'button', class: 'btn ghost', id: 'resume', style: 'margin-top:10px', onclick: function () { if (RB.restore()) start(); } },
-      t('continue_as') + ' ' + ((resume.first_name || '') + ' ' + (resume.last_name || '')).trim());
+      t('continue_as') + ' ' + RB.fullName(resume));
     function go() {
       if (RB.normCode(code.value).length < 8) { err.textContent = t('e_auth'); RB.feel('err'); return; }
       btn.disabled = true; err.textContent = '';
@@ -122,7 +122,7 @@
     RB.clear(main);
     if (!RB.S.d) { main.appendChild(h('div', { class: 'empty' }, RB.icon('clock'), h('b', null, t('loading')))); return; }
     if (RB.S.me) main.appendChild(h('div', { class: 'whobar' }, h('button', { type: 'button', class: 'who', id: 'who', 'aria-label': t('profile_in_use'), onclick: function () { if (RB.ui.tab !== 'altro') { RB.ui.tab = 'altro'; RB.feel('tap'); window.scrollTo(0, 0); RB.render(); } } },
-      h('span', { class: 'who-dot' }, ((RB.S.me.first_name || '?')[0] + (RB.S.me.last_name || '')[0]).toUpperCase()), h('span', { class: 'who-n' }, (RB.S.me.first_name + ' ' + RB.S.me.last_name).trim()), h('span', { class: 'who-p' }, RB.titleName(RB.S.me.title))),
+      h('span', { class: 'who-dot' }, ((RB.S.me.first_name || '?')[0] + (RB.S.me.last_name || '')[0]).toUpperCase()), h('span', { class: 'who-n' }, RB.fullName(RB.S.me)), h('span', { class: 'who-p' }, RB.titleName(RB.S.me.title))),
       h('button', { type: 'button', class: 'who-sos', id: 'sos-btn', 'aria-label': t('sos_btn'), title: t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), h('span', null, 'SOS'))));
     if (!RB.S.online) main.appendChild(h('div', { class: 'off-bar' }, t('offline')));
     var sb = RB.sosBanner(); if (sb) main.appendChild(sb);

@@ -55,7 +55,7 @@ function backend(page, who, started, log, multi, sign) {
       else if (cur) Object.assign(cur, { status: body.p_status, pending: null }); else st.signups.push({ run_id: r.id, member_id: me, status: body.p_status, passengers: 0 });
     }
     else if (fn === 'rc_signup_decide') { const i = st.signups.findIndex(x => x.member_id === body.p_member), x = st.signups[i]; if (x.pending === 'join' && body.p_ok) Object.assign(x, { status: 'si', pending: null }); else if (x.pending === 'cancel' && body.p_ok) st.signups.splice(i, 1); else if (x.status === 'forse') st.signups.splice(i, 1); else x.pending = null; }
-    else if (fn === 'rc_lost_send') { const x = { id: ID(900), run_id: body.p_run, member_id: st.me.id, status: 'open', lat: body.p_lat, lng: body.p_lng, pos_at: new Date().toISOString(), stop: null, tip: { name: 'Bar Frascati', addr: '', lat: 41.8, lng: 12.68 }, created_at: new Date().toISOString(), helpers: [{ id: ID(4), name: 'Luca Gialli', phone: '333 111 2233', role: 'rc' }, { id: ID(1), name: 'Laura Verdi', phone: '3334445566', role: 'safety' }] }; st.lost.push(x); out = { ok: true, id: x.id, status: x.status }; }
+    else if (fn === 'rc_lost_send') { const x = { id: ID(900), run_id: body.p_run, member_id: st.me.id, status: 'open', lat: body.p_lat, lng: body.p_lng, pos_at: new Date().toISOString(), stop: null, tip: { name: 'Bar Frascati', addr: '', lat: 41.8, lng: 12.68 }, created_at: new Date().toISOString(), helpers: [{ id: ID(4), name: 'Gialli Luca', phone: '333 111 2233', role: 'rc' }, { id: ID(1), name: 'Verdi Laura', phone: '3334445566', role: 'safety' }] }; st.lost.push(x); out = { ok: true, id: x.id, status: x.status }; }
     else if (fn === 'rc_lost_pos') { const x = st.lost.find(y => y.id === body.p_id); if (body.p_eta_min != null) Object.assign(x, { eta: new Date(Date.now() + body.p_eta_min * 60000).toISOString(), eta_at: new Date().toISOString() }); out = { ok: true, status: x.status }; }
     else if (fn === 'rc_lost_stop') { const x = st.lost.find(y => y.id === body.p_id); Object.assign(x, { stop: body.p_stop, status: 'sent', sent_at: new Date().toISOString(), eta: new Date(Date.now() + 20 * 60000).toISOString(), eta_at: new Date().toISOString() }); }
     else if (fn === 'rc_lost_close') { const x = st.lost.find(y => y.id === body.p_id); Object.assign(x, { status: body.p_found ? 'arrived' : 'closed', done_at: new Date().toISOString() }); }
@@ -113,8 +113,8 @@ async function run(devName) {
   /* modulo: scelta dell'incaricato, inviato al salvataggio */
   await page.locator(':is(.run h3,.nx .nx-t)').first().click(); await page.waitForSelector('.sheet.in #run-started'); ok('A4 dettaglio: partito alle');
   await page.locator('.sheet.in .sb.r').last().click(); await page.waitForSelector('#rf-starter');
-  assert((await page.locator('#rf-starter').innerText()).includes('Anna Conti')); await page.click('#rf-starter'); await page.waitForSelector('.sheet.in .search input');
-  await page.locator('.sheet.in .row:has-text("Luca Gialli")').last().click(); await page.waitForFunction(() => /Luca Gialli/.test(document.getElementById('rf-starter').innerText));
+  assert((await page.locator('#rf-starter').innerText()).includes('Conti Anna')); await page.click('#rf-starter'); await page.waitForSelector('.sheet.in .search input');
+  await page.locator('.sheet.in .row:has-text("Gialli Luca")').last().click(); await page.waitForFunction(() => /Gialli Luca/.test(document.getElementById('rf-starter').innerText));
   await page.locator('.sheet:has(#rf-starter) .sb.r').click(); await page.waitForTimeout(800);
   const sv = log.filter(l => l.fn === 'rc_run_save').pop(); assert(sv && sv.body.p.starter_id === ID(4), devName + ' starter_id ' + (sv && sv.body.p.starter_id)); ok('A5 incaricato scelto e salvato');
   await ctx.close();
@@ -123,7 +123,7 @@ async function run(devName) {
   ({ ctx, page, log } = await login('socio', true));
   await page.waitForSelector('#start-alert.in #start-ack', { timeout: 6000 });
   assert.equal(await page.locator('#start-block').count(), 0, 'B1 il socio non deve poter far partire');
-  const txt = await page.locator('#start-alert').innerText(); assert(txt.includes('Giro dei Castelli') && txt.includes('Laura Verdi'));
+  const txt = await page.locator('#start-alert').innerText(); assert(txt.includes('Giro dei Castelli') && txt.includes('Verdi Laura'));
   const ab = await page.locator('#start-ack').boundingBox(); assert(ab.height >= 56, devName + ' Ho visto basso'); await noOverflow(page, 'avviso');
   await page.evaluate(() => window.RB.sync()); await page.waitForTimeout(300); assert.equal(await page.locator('#start-alert').count(), 1, 'B1 avviso sparito senza tocco'); ok('B1 avviso resta finché non si tocca');
   await page.click('#start-ack'); await page.waitForFunction(() => !document.getElementById('start-alert'), null, { timeout: 4000 });
@@ -202,7 +202,7 @@ async function run(devName) {
   const href = await page.locator('#lost-nav').getAttribute('data-href'); assert(/dir_action=navigate&destination=41\.800000%2C12\.680000$/.test(href), devName + ' link ' + href); await noOverflow(page, 'scheda perso'); ok('H2b sosta confermata: navigazione verso la sosta'); if (process.env.SHOTS) await page.screenshot({ path: 'shots/lost-h2-' + devName.replace(/\W+/g, '_') + '.png' });
   await page.click('.sheet.in #lost-nav'); await page.waitForSelector('.sheet.in #lost-nav-go');
   assert.equal(await page.locator('.sheet.in #lost-nav-go').getAttribute('href'), href, 'H2c link Maps nel promemoria');
-  const shTx = await page.locator('.sheet.in #lost-share').innerText(); assert(/Condividi avanzamento del viaggio/.test(shTx) && /Luca Gialli/.test(shTx), devName + ' H2c passi ' + shTx);
+  const shTx = await page.locator('.sheet.in #lost-share').innerText(); assert(/Condividi avanzamento del viaggio/.test(shTx) && /Gialli Luca/.test(shTx), devName + ' H2c passi ' + shTx);
   assert.equal(await page.locator('.sheet.in #lost-share li').count(), 3); await noOverflow(page, 'promemoria condivisione'); if (process.env.SHOTS) await page.screenshot({ path: 'shots/lost-h2c-' + devName.replace(/\W+/g, '_') + '.png' });
   await page.locator('.sheet.in:has(#lost-share) .sb.l').click(); await page.waitForFunction(() => !document.querySelector('.sheet.in #lost-share')); ok('H2c promemoria: condividi il viaggio con il capogruppo da Google Maps');
   for (let i = 0; i < 40 && !log.some(l => l.fn === 'rc_lost_pos' && l.body.p_eta_min != null); i++) await page.waitForTimeout(250);
@@ -217,7 +217,7 @@ async function run(devName) {
   await page.click('#start-ack').catch(() => {}); await page.waitForFunction(() => !document.getElementById('start-alert'));
   Object.assign(st.runs[0], { meeting: { name: 'Piazzale Ostiense', lat: 41.87, lng: 12.48 }, stops: [{ name: 'Bar Frascati', addr: 'Piazza Marconi, Frascati', lat: 41.8, lng: 12.68, day: 1, kind: 'bar' }], dest: { name: 'Rocca di Papa', lat: 41.76, lng: 12.71 } });
   st.lost.push({ id: ID(901), run_id: ID(50), member_id: ID(2), status: 'open', lat: 41.9, lng: 12.55, pos_at: new Date().toISOString(), stop: null, tip: { name: 'Bar Frascati', addr: 'Piazza Marconi, Frascati', lat: 41.8, lng: 12.68 }, phone: '3339990000', created_at: new Date().toISOString() });
-  await page.evaluate(() => window.RB.sync()); await page.waitForSelector('#lost-block .lost-card.open'); assert(/Mario Rossi/i.test(await page.locator('#lost-block').innerText())); await noOverflow(page, 'card perso'); ok('I1 avviso: Mario Rossi si è perso'); if (process.env.SHOTS) await page.screenshot({ path: 'shots/lost-i1-' + devName.replace(/\W+/g, '_') + '.png' });
+  await page.evaluate(() => window.RB.sync()); await page.waitForSelector('#lost-block .lost-card.open'); assert(/Rossi Mario/i.test(await page.locator('#lost-block').innerText())); await noOverflow(page, 'card perso'); ok('I1 avviso: Rossi Mario si è perso'); if (process.env.SHOTS) await page.screenshot({ path: 'shots/lost-i1-' + devName.replace(/\W+/g, '_') + '.png' });
   await page.click('#lost-block .lost-card.open'); await page.waitForSelector('.sheet.in #lost-opts .lost-opt.sel', { timeout: 15000 });
   assert(/Bar Frascati/.test(await page.locator('.sheet.in .lost-opt.sel').innerText()), devName + ' I2 proposta ' + await page.locator('.sheet.in .lost-opt.sel').innerText());
   assert.equal(await page.locator('.sheet.in .lost-opt:has-text("Bar Frascati")').count(), 1, 'I2 proposta doppia'); assert.equal(await page.locator('.sheet.in #lost-call').getAttribute('href'), 'tel:3339990000'); ok('I2 sosta proposta dal server e chiamata al socio'); if (process.env.SHOTS) await page.screenshot({ path: 'shots/lost-i2-' + devName.replace(/\W+/g, '_') + '.png' });
@@ -225,7 +225,7 @@ async function run(devName) {
   const stopL = log.find(l => l.fn === 'rc_lost_stop'); assert(stopL && stopL.body.p_stop.name === 'Bar Frascati' && stopL.body.p_stop.lat === 41.8); assert.equal(await page.locator('.sheet.in #lost-follow').getAttribute('href'), 'https://wa.me/393339990000', 'I3 segui su WhatsApp'); ok('I3 sosta inviata, ora prevista visibile, segui su WhatsApp');
   await page.locator('.sheet.in .sb.l').last().click(); await page.waitForTimeout(350);
   await page.evaluate(() => window.RB.haltStart(window.RB.run(window.RB.runs()[0].id))); await page.waitForSelector('#halt-block .halt-b[data-min="0"]');
-  await page.click('#halt-block .halt-b[data-min="0"]'); await page.waitForSelector('.sheet.in .ask'); assert(/Ripartire senza Mario Rossi/.test(await page.locator('.sheet.in:has(.ask)').last().innerText()));
+  await page.click('#halt-block .halt-b[data-min="0"]'); await page.waitForSelector('.sheet.in .ask'); assert(/Ripartire senza Rossi Mario/.test(await page.locator('.sheet.in:has(.ask)').last().innerText()));
   await ask(page).locator('.btn.sec').click(); await page.waitForTimeout(400); assert(!log.some(l => l.fn === 'rc_run_halt' && l.body.p_action === 'call'), 'I4 Aspettiamo ha fatto ripartire');
   await page.click('#halt-block .halt-b[data-min="0"]'); await page.waitForSelector('.sheet.in .ask'); await ask(page).locator('.btn.pri').click();
   await page.waitForFunction(() => !document.getElementById('halt-block'), null, { timeout: 5000 }); ok('I4 prima di ripartire: «Aspettiamo» o «Riparti lo stesso»');

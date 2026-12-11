@@ -33,17 +33,17 @@ function backend(page, level, log, flags) {
     else if (fn === 'rc_emergency_get') out = { ok: true, profile: null, consent: false };
     else if (fn === 'rc_photos') out = { ok: true, photos: {} };
     else if (fn === 'rc_weather_refresh' || fn === 'rc_weather_get') out = { ok: true, weather: null };
-    else if (fn === 'rc_sos_suggest') out = { ok: true, items: /ros/i.test(body.p_q) ? [{ id: ID(2), name: 'Mario Rossi' }] : [] };
+    else if (fn === 'rc_sos_suggest') out = { ok: true, items: /ros/i.test(body.p_q) ? [{ id: ID(2), name: 'Rossi Mario' }] : [] };
     else if (fn === 'rc_sos_send') {
       if (flags.offline) { await route.abort('failed'); return; }
       out = { ok: true, id: ID(901), verified: !!body.p_code, identified: !!body.p_member || !!body.p_code };
     }
     else if (fn === 'rc_sos_poll') out = { ok: true, open: st.sos.status === 'closed' ? 0 : 1, last_id: st.sos.id, last_at: new Date().toISOString() };
     else if (fn === 'rc_sos_delete') { st.sos.deleted = true; }
-    else if (fn === 'rc_sos_list') out = { ok: true, items: st.sos.deleted ? [] : [{ id: st.sos.id, created_at: new Date().toISOString(), kind: 'moto', status: st.sos.status, verified: true, has_voice: true, name: 'Mario Rossi', run: 'Giro dei Castelli', lat: 41.9, lng: 12.5, handled_by: null, closed_at: null }] };
+    else if (fn === 'rc_sos_list') out = { ok: true, items: st.sos.deleted ? [] : [{ id: st.sos.id, created_at: new Date().toISOString(), kind: 'moto', status: st.sos.status, verified: true, has_voice: true, name: 'Rossi Mario', run: 'Giro dei Castelli', lat: 41.9, lng: 12.5, handled_by: null, closed_at: null }] };
     else if (fn === 'rc_sos_get') out = { ok: true, id: st.sos.id, kind: 'moto', status: st.sos.status, verified: true, created_at: new Date().toISOString(), voice: 'AAAA', voice_mime: 'audio/mp4', voice_ms: 5000,
-      data: { reporter: { member: { name: 'Mario Rossi', phone: '3331112233', bike: 'Street Glide', tessera: '123' }, emergency: { blood: 'A+', allergies: 'Penicillina', meds: '', conditions: '', contact_name: 'Giulia', contact_phone: '3330001111', contact_rel: 'moglie', roadside: 'aci', plate: 'AB123CD' }, run: { title: 'Giro dei Castelli', date: new Date().toISOString(), meeting: 'Ostia', destination: 'Frascati' }, signup: { status: 'si', passengers: 1, checked_in: true } }, lat: 41.9, lng: 12.5, acc: 20, note: 'Guasto', notes: st.sos.notes } };
-    else if (fn === 'rc_sos_set') { st.sos.status = body.p_status; if (body.p_note) st.sos.notes.push({ at: new Date().toISOString(), by: 'Marco Bianchi', status: body.p_status, text: body.p_note }); }
+      data: { reporter: { member: { name: 'Rossi Mario', phone: '3331112233', bike: 'Street Glide', tessera: '123' }, emergency: { blood: 'A+', allergies: 'Penicillina', meds: '', conditions: '', contact_name: 'Giulia', contact_phone: '3330001111', contact_rel: 'moglie', roadside: 'aci', plate: 'AB123CD' }, run: { title: 'Giro dei Castelli', date: new Date().toISOString(), meeting: 'Ostia', destination: 'Frascati' }, signup: { status: 'si', passengers: 1, checked_in: true } }, lat: 41.9, lng: 12.5, acc: 20, note: 'Guasto', notes: st.sos.notes } };
+    else if (fn === 'rc_sos_set') { st.sos.status = body.p_status; if (body.p_note) st.sos.notes.push({ at: new Date().toISOString(), by: 'Bianchi Marco', status: body.p_status, text: body.p_note }); }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out), headers: { 'access-control-allow-origin': '*' } });
   });
   return st;
@@ -99,8 +99,8 @@ async function run(devName) {
   await tapSize(page, '#sos-public', 'pulsante SOS login'); await noOverflow(page, 'login');
   await page.click('#sos-public'); await page.waitForSelector('.sheet.in #sos-nm'); await page.locator('#sos-nm').focus();
   await page.fill('#sos-nm', 'Mario Rosi'); await page.waitForSelector('#sos-sug .row');
-  assert((await page.locator('#sos-sug .row').first().innerText()).includes('Mario Rossi'));
-  await page.locator('#sos-sug .row').first().click(); assert.equal(await page.inputValue('#sos-nm'), 'Mario Rossi'); ok('A1 suggerimento nome');
+  assert((await page.locator('#sos-sug .row').first().innerText()).includes('Rossi Mario'));
+  await page.locator('#sos-sug .row').first().click(); assert.equal(await page.inputValue('#sos-nm'), 'Rossi Mario'); ok('A1 suggerimento nome');
   await page.click('#sos-next'); await page.waitForSelector('.sos-kind');
   assert.equal(await page.locator('.sos-kind').count(), 4);
   await page.click('.sos-kind[data-k="moto"]'); await page.waitForSelector('#sos-send');

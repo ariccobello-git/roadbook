@@ -105,7 +105,17 @@
     var p = RB.profile(key), me = RB.S.me;
     return !!(p && me && me.perms && p.perms.every(function (x) { return me.perms.indexOf(x) >= 0; }));
   };
-  RB.fullName = function (m) { return m ? (m.first_name + ' ' + m.last_name).trim() : '—'; };
+  /* una persona si mostra sempre come «Cognome Nome» */
+  RB.fullName = function (m) { return m ? ((m.last_name || '') + ' ' + (m.first_name || '')).trim() || '—' : '—'; };
+  /* ordine alfabetico per cognome, poi nome */
+  RB.byName = function (a, b) { return (a.last_name || '').localeCompare(b.last_name || '', 'it', { sensitivity: 'base' }) || (a.first_name || '').localeCompare(b.first_name || '', 'it', { sensitivity: 'base' }); };
+  /* ordine per carica: prima il Direttivo, poi l'organizzazione operativa (rango del profilo), poi gli altri profili, ultimi i soci */
+  RB.byRank = function () {
+    var pos = {}, ps = RB.profiles(), n = 0;
+    [true, false].forEach(function (dir) { ps.forEach(function (p) { if (!!p.in_direttivo === dir && p.key !== 'socio' && p.key !== 'admin') pos[p.key] = n++; }); });
+    pos.admin = n++; pos.socio = n++;
+    return function (a, b) { var x = a.title in pos ? pos[a.title] : n, y = b.title in pos ? pos[b.title] : n; return x - y || RB.byName(a, b); };
+  };
 
   /* esegue una scrittura, poi riallinea i dati; restituisce la risposta */
   RB.write = function (fn, args) {
