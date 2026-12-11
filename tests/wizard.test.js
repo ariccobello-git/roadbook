@@ -82,12 +82,21 @@ async function run(devName) {
   /* E. Tappe: aggiungo una tappa, con selettore giorno (2 giorni), cerco l'indirizzo */
   assert.equal(await page.locator('.stopc').count(), 0); await page.click('#wz-addstop'); await page.waitForSelector('.stopc');
   assert(await page.locator('.stopc .seg button:has-text("Giorno 2")').count() >= 1, 'E selettore giorno assente');
+  assert.equal(await page.locator('.stopc .seg button.on').innerText(), 'Giorno 1', 'E la prima tappa deve partire dal giorno 1');
   await page.locator('.stopc input[type=time]').fill('10:30');
   await page.locator('.stopc .row:has-text("Tappa 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
   await top().locator('#pp-q').fill('bar frascati'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
   await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
   await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
   assert(/Bar Centrale/.test(await page.locator('.stopc').innerText()));
+  /* ordine cronologico: la nuova tappa resta sul giorno dell'ultima, con un'ora più presto sale in cima */
+  await page.click('#wz-addstop'); await page.waitForFunction(() => document.querySelectorAll('.stopc').length === 2);
+  assert.equal(await page.locator('.stopc').nth(1).locator('.seg button.on').innerText(), 'Giorno 1', 'E nuova tappa non sul giorno 1');
+  await page.locator('.stopc').nth(1).locator('input[type=time]').fill('09:00');
+  await page.locator('.stopc').nth(1).locator('input[type=time]').evaluate(e => e.blur());
+  await page.waitForFunction(() => document.querySelector('.stopc input[type=time]').value === '09:00', null, { timeout: 4000 });
+  assert(/Bar Centrale/.test(await page.locator('.stopc').nth(1).innerText()), 'E tappa delle 10:30 non scesa al secondo posto');
+  await page.locator('.stopc').first().locator('.stop-h .ib').click(); await page.waitForFunction(() => document.querySelectorAll('.stopc').length === 1);
   /* dove si dorme: alla fine del giorno 1 cerco il luogo per indirizzo */
   assert.equal(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').count(), 1, 'E dove si dorme assente');
   await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
@@ -132,7 +141,7 @@ async function run(devName) {
   assert.equal(sv.rooms.length, 1, 'I sistemazioni'); assert.equal(sv.rooms[0].name, 'Doppia'); assert.equal(sv.rooms[0].price, '80');
   assert.equal(sv.day_starts['2'], '08:30', 'I orario giorno 2');
   const sleepStop = sv.stops.filter(s => s.end); assert.equal(sleepStop.length, 1, 'I dove si dorme'); assert.equal(sleepStop[0].day, 1);
-  const normStop = sv.stops.filter(s => !s.end); assert.equal(normStop.length, 1, 'I tappa'); assert.equal(normStop[0].day, 2); assert.equal(normStop[0].time, '10:30'); assert.equal(normStop[0].lat, 41.81);
+  const normStop = sv.stops.filter(s => !s.end); assert.equal(normStop.length, 1, 'I tappa'); assert.equal(normStop[0].day, 1); assert.ok(sv.stops.indexOf(normStop[0]) < sv.stops.indexOf(sleepStop[0]), 'I ordine: la tappa prima del pernottamento'); assert.equal(normStop[0].time, '10:30'); assert.equal(normStop[0].lat, 41.81);
   await page.locator('.sheet.in .ask .btn.sec').last().click(); await page.waitForTimeout(400); ok('I pubblica: Run programmato + invito WhatsApp');
 
   /* L. Senza ritrovo: Pubblica bloccato, torna al passo ritrovo */

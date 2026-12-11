@@ -202,9 +202,7 @@
           h('button', { type: 'button', class: 'btn sec', onclick: function () { RB.feel('ok'); finish(Object.assign({}, L.HD_STORE)); } }, RB.icon('moto'), L.HD_STORE.name)));
       }
       if (kinds.some(L.isCategory)) {
-        var kb = kindBar(); top.appendChild(h('div', { class: 'pp-lbl' }, t('pp_what'))); top.appendChild(kb);
-        /* tipo già scelto: il suo pulsante resta in vista */
-        setTimeout(function () { var on = kb.querySelector('.kchip.on'); if (on) kb.scrollLeft = Math.max(0, on.offsetLeft - kb.offsetLeft - 16); }, 0);
+        top.appendChild(h('div', { class: 'pp-lbl' }, t('pp_what'))); top.appendChild(kindBar());
       }
     }
     function status(txt, cls) { return h('div', { class: 'pp-st ' + (cls || '') }, txt); }

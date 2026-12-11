@@ -165,6 +165,8 @@ async function newPage(browser, vp, level, log, errors) {
   await rowByTitle('Tappa 1').click(); await page.waitForSelector('.pp'); await wait(400);
   assert.strictEqual(await TOP().locator('.kchip.on').count(), 0, 'nessun tipo scelto in partenza'); assert.strictEqual(await TOP().locator('.kchip', { hasText: 'Altro' }).count(), 0, 'Altro non è un tipo cercabile');
   assert.strictEqual(await TOP().locator('#pp-q').getAttribute('placeholder'), 'Cerca per nome o indirizzo');
+  { const r = await TOP().locator('.kbar').evaluate(b => { const B = b.getBoundingClientRect(); return { n: b.children.length, out: [...b.children].filter(c => { const k = c.getBoundingClientRect(); return k.left < B.left - 1 || k.right > B.right + 1; }).length, sw: b.scrollWidth - b.clientWidth }; });
+    assert.ok(r.n >= 5 && r.out === 0 && r.sw <= 1, 'tutti i tipi in vista, a capo, senza scorrere: ' + JSON.stringify(r)); }
   await TOP().locator('.kchip', { hasText: 'Bar' }).click(); await wait(150);
   assert.strictEqual(await TOP().locator('.kchip[data-kind="bar"]').getAttribute('aria-pressed'), 'true');
   assert.ok((await TOP().locator('#pp-q').getAttribute('placeholder')).includes('Ladispoli') && (await TOP().textContent()).includes('Dove?'), 'con il tipo il campo chiede dove');
