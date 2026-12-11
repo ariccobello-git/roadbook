@@ -117,8 +117,14 @@ async function run(devName) {
   await page.locator('.sheet.in .pe-room .pe-name').last().fill('Doppia'); await page.locator('.sheet.in .pe-room .pe-price').last().fill('80');
   await page.locator('.sheet.in .sb.r').last().click(); await page.waitForSelector('#wz-pay');
   assert(/sistemazioni/.test(await page.locator('#wz-pay').innerText()), 'G editor costi non salvato');
-  /* km, percorso visibile ai soci, link */
-  await page.fill('#wz-km', '120');
+  /* km: non si scrivono, si calcolano dalle tappe (qui manca l'arrivo del giorno 2: non calcolabili) */
+  assert.equal(await page.locator('#wz-km input').count(), 0, 'G campo km ancora scrivibile');
+  assert(/I km si calcolano appena scegli partenza e arrivo/.test(await page.locator('#wz-km').innerText()), 'G km senza arrivo');
+  const kmx = await page.evaluate(async () => { const A = { lat: 41.9, lng: 12.5 }, C = { lat: 42.1, lng: 12.5 };
+    const x = await RB.geo.runKm({ days: 1, meeting: A, dest: C, stops: [] }), p = await RB.geo.withTimes({ days: 1, meeting: { ...A }, dest: { ...C }, stops: [], km: '' });
+    return { km: x.km, road: x.road, est: RBL.runKm({ days: 1, meeting: A, dest: C }), saved: p.km }; });
+  assert(kmx.km > 20 && kmx.km === kmx.est && kmx.road === false && kmx.saved === String(kmx.est), 'G km in linea d\'aria se OSRM non risponde ' + JSON.stringify(kmx));
+  /* percorso visibile ai soci, link */
   await page.locator('.sheet.in .row:has-text("Condividi il percorso") .sw').click();
   await page.fill('#wz-url', 'https://maps.google.com/?q=castelli');
   /* orario di partenza del giorno 2 (più giorni) */
@@ -137,7 +143,7 @@ async function run(devName) {
   const sv = log.filter(l => l.fn === 'rc_run_save').pop().body.p;
   assert.equal(sv.status, 'programmato'); assert.equal(sv.title, 'Giro dei Castelli Romani'); assert.equal(sv.days, 2); assert.equal(sv.meeting.kind, 'hd'); assert.equal(sv.fee, '25'); assert.equal(sv.max_participants, '30');
   /* tutte le voci del Run arrivano al salvataggio */
-  assert.equal(sv.km, '120', 'I km'); assert.equal(sv.route_public, true, 'I percorso ai soci'); assert.equal(sv.route_url, 'https://maps.google.com/?q=castelli', 'I link percorso');
+  assert.equal(sv.km, '', 'I km non calcolabili senza arrivo'); assert.equal(sv.route_public, true, 'I percorso ai soci'); assert.equal(sv.route_url, 'https://maps.google.com/?q=castelli', 'I link percorso');
   assert.equal(sv.rooms.length, 1, 'I sistemazioni'); assert.equal(sv.rooms[0].name, 'Doppia'); assert.equal(sv.rooms[0].price, '80');
   assert.equal(sv.day_starts['2'], '08:30', 'I orario giorno 2');
   const sleepStop = sv.stops.filter(s => s.end); assert.equal(sleepStop.length, 1, 'I dove si dorme'); assert.equal(sleepStop[0].day, 1);

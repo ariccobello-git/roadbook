@@ -6,6 +6,7 @@
   var PHOTON = 'https://photon.komoot.io';
   /* casa del Chapter: i risultati vicini a Roma vengono prima */
   var HOME = { lat: 41.9, lng: 12.5 };
+  var kmMemo = {}; /* km su strada già calcolati, per indirizzo OSRM */
   var LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 
   /* ---------- rete ---------- */
@@ -66,12 +67,6 @@
       return getJson(NOMINATIM + '/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=' + lang() + '&lat=' + lat + '&lon=' + lng, 15000)
         .then(function (j) { return L.parseReverse(j, lat, lng); }, function () { return L.parseReverse(null, lat, lng); });
     },
-    /* km su strada (OSRM); se non disponibile si usa la stima in linea d'aria */
-    route: function (places) {
-      var u = L.osrmUrl(places);
-      if (!u) return Promise.resolve(null);
-      return getJson(u, 15000).then(L.parseOsrm, function () { return null; });
-    },
     /* previsioni di un luogo (Open-Meteo); ultimo risultato conservato per l'uso senza segnale */
     forecast: function (lat, lng) {
       var u = L.omUrl(lat, lng), key = 'rb.wxp.' + lat.toFixed(2) + ',' + lng.toFixed(2);
@@ -87,16 +82,29 @@
         throw e;
       });
     },
-    /* aggiunge a meeting/tappe/destinazione i minuti di percorso dal navigatore (tm); in caso di errore lascia invariato */
+    /* km totali del Run: su strada (OSRM) giorno per giorno, stima in linea d'aria per i giorni senza risposta.
+       Risponde { km, road, byDay } (road = tutti i giorni su strada, byDay = km su strada per giorno); km null se mancano coordinate. Risultati in memoria per tratto */
+    runKm: function (p) {
+      var days = L.runDays(p), road = {}, jobs = [], d;
+      for (d = 1; d <= days; d++) (function (day) {
+        var u = L.osrmUrl(L.dayPlaces(p, days > 1 ? day : undefined));
+        if (!u) return;
+        if (kmMemo[u] != null) { road[day] = kmMemo[u]; return; }
+        jobs.push(getJson(u, 15000).then(L.parseOsrm, function () { return null; }).then(function (k) { if (k != null) { kmMemo[u] = k; road[day] = k; } }));
+      })(d);
+      return Promise.all(jobs).then(function () { return { km: L.runKm(p, road), road: Object.keys(road).length === days, byDay: road }; });
+    },
+    /* aggiunge a meeting/tappe/destinazione i minuti di percorso dal navigatore (tm) e i km totali calcolati (km);
+       in caso di errore lascia invariato */
     withTimes: function (p) {
-      var days = p.days || 1, jobs = [], d;
+      var days = L.runDays(p), jobs = [], road = {}, d;
       function clear(x) { if (x) delete x.tm; }
       clear(p.meeting); clear(p.dest); (p.stops || []).forEach(clear);
       for (d = 1; d <= days; d++) (function (day) {
         var pl = L.dayPlaces(p, days > 1 ? day : undefined), u = L.osrmUrl(pl);
-        if (u) jobs.push(getJson(u, 6000).then(function (j) { L.applyTimes(pl, L.parseOsrmLegs(j), day); }, function () {}));
+        if (u) jobs.push(getJson(u, 6000).then(function (j) { L.applyTimes(pl, L.parseOsrmLegs(j), day); var k = L.parseOsrm(j); if (k != null) { road[day] = k; kmMemo[u] = k; } }, function () { if (kmMemo[u] != null) road[day] = kmMemo[u]; }));
       })(d);
-      return Promise.all(jobs).then(function () { return p; });
+      return Promise.all(jobs).then(function () { var k = L.runKm(p, road); if (k != null) p.km = String(k); return p; });
     }
   };
 

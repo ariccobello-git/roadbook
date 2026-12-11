@@ -123,14 +123,14 @@ async function run(devName) {
 
   /* E. Nuovo Run: si scrive, l'app si chiude (ricarica), la Home chiede di riprendere */
   await page.evaluate(() => RB.runForm(null)); await page.waitForSelector('#rf-title');
-  await page.fill('#rf-title', 'Giro delle Marche'); await page.fill('#rf-km', '320'); await waitDrafts(page, 1);
-  let dl = await drafts(page); assert.equal(dl[0].kind, 'form'); assert.equal(dl[0].title, 'Giro delle Marche'); assert.equal(dl[0].data.km, '320');
+  await page.fill('#rf-title', 'Giro delle Marche'); await page.fill('#rf-fee', '320'); await waitDrafts(page, 1);
+  let dl = await drafts(page); assert.equal(dl[0].kind, 'form'); assert.equal(dl[0].title, 'Giro delle Marche'); assert.equal(dl[0].data.fee, '320');
   await page.reload(); await login();
   await page.waitForSelector('#dr-banner'); assert(/Hai una bozza da finire/.test(await page.locator('#dr-banner').innerText()) && /Giro delle Marche/.test(await page.locator('#dr-banner').innerText()));
   await noOverflow(page, 'banner bozza'); ok('E1 riapertura: banner con Riprendi / Scarta');
   await page.click('.tab[data-tab=run]'); await page.waitForSelector('#dr-list'); assert(/Giro delle Marche/.test(await page.locator('#dr-list').innerText()) && /Bozza/.test(await page.locator('#dr-list').innerText())); ok('E2 sezione Bozze in cima ai Run');
   await page.click('.tab[data-tab=home]'); await page.click('#dr-resume'); await page.waitForSelector('#rf-title');
-  assert.equal(await page.inputValue('#rf-title'), 'Giro delle Marche'); assert.equal(await page.inputValue('#rf-km'), '320'); ok('E3 Riprendi: dati ritrovati');
+  assert.equal(await page.inputValue('#rf-title'), 'Giro delle Marche'); assert.equal(await page.inputValue('#rf-fee'), '320'); assert.equal(await page.getAttribute('#rf-km', 'readonly'), ''); ok('E3 Riprendi: dati ritrovati');
   await page.fill('#rf-title', 'Giro delle Marche 2'); await page.waitForTimeout(300);
   await page.locator('.sheet:has(#rf-title) .sb.r').click(); await page.waitForFunction(() => !document.getElementById('rf-title'), null, { timeout: 6000 });
   assert.equal(log.filter(l => l.fn === 'rc_run_save').pop().body.p.title, 'Giro delle Marche 2'); assert.equal((await drafts(page)).length, 0, 'E4 bozza rimasta dopo il salvataggio');
