@@ -795,6 +795,7 @@ input,select,textarea{min-height:44px}
 .site-btn{margin-top:0}
 .site-btn span:last-child{margin-left:auto;font-size:18px}
 #chapter>.site-btn{margin-bottom:14px}
+.ch-logo{display:block;max-width:220px;height:auto;margin:0 auto 12px;border-radius:8px}
 /* avvisi: tutta la card si tocca; il pallino dice "non letto" */
 .notice{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;transition:transform .2s var(--sp)}
 .notice:active{transform:scale(.98)}

@@ -1286,6 +1286,7 @@
     site_t: ["Il nostro Chapter", "Our Chapter", "Notre Chapter"],
     site_d: ["Notizie, eventi e contatti sul sito ufficiale.", "News, events and contacts on the official website.", "Actualités, événements et contacts sur le site officiel."],
     site_open: ["Sito ufficiale {0}", "{0} official website", "Site officiel {0}"],
+    dealer_open: ["Harley-Davidson Store Roma", "Harley-Davidson Store Roma", "Harley-Davidson Store Roma"],
     site_field: ["Sito web del Chapter", "Chapter website", "Site web du Chapter"],
     nt_unread: ["Da leggere", "Unread", "Non lu"],
     nt_unread_n: ["Da leggere: {0}", "Unread: {0}", "Non lus : {0}"],
