@@ -277,7 +277,7 @@ async function newPage(browser, vp, level, log, errors) {
   /* nome dell'app e gestione rapida dei Run (scorrimento Modifica / Elimina con conferma) */
   assert.strictEqual(await page.title(), '9076 RoadBook'); step('nome app: 9076 RoadBook');
   for (let k = 0; k < 4 && await page.locator('.sheet.in').count(); k++) { await page.keyboard.press('Escape'); await wait(450); }
-  await page.waitForSelector('.rsw .run'); await wait(500);
+  await page.click('.tab[data-tab=run]'); await page.waitForSelector('.rsw .run'); await wait(500);
   async function swipeFirst() {
     const b = await page.locator('.rsw .run').first().boundingBox(), y = b.y + b.height / 2;
     await page.mouse.move(b.x + b.width - 20, y); await page.mouse.down();

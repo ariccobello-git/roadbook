@@ -103,7 +103,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.screenshot({ path: SHOTS + '01-login.png' });
   await page.fill('#code', 'zzzz9999'); await page.click('text=Entra'); await page.waitForSelector('.err-t:not(:empty)');
   assert.ok(/non valido/i.test(await page.textContent('.err-t'))); step('codice errato respinto');
-  await page.fill('#code', 'abcd-2345'); await page.click('text=Entra'); await page.waitForSelector('.run');
+  await page.fill('#code', 'abcd-2345'); await page.click('text=Entra'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run');
   assert.strictEqual(await page.locator('.run').count(), 2); step('accesso e elenco Run (prossimi, incluso annullato)');
   await page.click('.tab[data-tab=altro]'); await page.click('#dealer-list .row'); await page.waitForSelector('.sheet.in .sb.r:has-text("Modifica")'); await tclick('.sb.r'); await page.waitForSelector('#dl-phone');
   await page.fill('#dl-facebook', 'http://x.it'); await tclick('.sb.r'); await page.waitForTimeout(300); assert.ok((await page.locator('#dl-phone').count()) === 1, 'link senza https respinto');
@@ -211,7 +211,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   /* direttivo */
-  await page.click('.tab[data-tab=dir]'); await page.waitForSelector('.org'); await page.waitForTimeout(500);
+  await page.click('.tab[data-tab=soci]'); await page.click('#soc-seg button[data-v=dir]'); await page.waitForSelector('.org'); await page.waitForTimeout(500);
   assert.ok((await page.locator('.org .oc').count()) >= 6); assert.ok(await page.locator('.org .av img').count() >= 1); step('direttivo con foto');
   await page.screenshot({ path: SHOTS + '09-direttivo.png' });
 
@@ -249,7 +249,7 @@ async function newPage(browser, vp, level, log, errors) {
   await TOP().locator('.row:has-text("Segreteria")').first().click(); await page.waitForTimeout(600); await page.waitForSelector('.sheet.in #pr-name'); assert.ok(await TOP().locator('.btn.dng:has-text("Elimina profilo")').count() === 1); step('profilo personalizzato modificabile ed eliminabile');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // i profili personalizzati si possono assegnare ai soci
-  await page.click('.tab[data-tab=soci]'); await page.click('button[aria-label="Nuovo socio"]'); await page.waitForSelector('#mf-title');
+  await page.click('.tab[data-tab=soci]'); await page.click('#soc-seg button[data-v=soci]'); await page.click('button[aria-label="Nuovo socio"]'); await page.waitForSelector('#mf-title');
   const opts = await page.locator('#mf-title option').allTextContents(); assert.ok(opts.includes('Segreteria') && opts.includes('Ospite') && opts.includes('Tesoriere') && opts.includes('Amministratore')); step('profili personalizzati assegnabili ai soci');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   // esportazioni Excel
@@ -273,9 +273,9 @@ async function newPage(browser, vp, level, log, errors) {
   await page.screenshot({ path: SHOTS + '11-altro-garage.png' });
   await page.click('.tab[data-tab=run]'); await page.waitForTimeout(300); await page.screenshot({ path: SHOTS + '12-run-garage.png' });
   await page.click('.tab[data-tab=altro]'); await page.click('.seg button:has-text("English")'); await page.waitForTimeout(300);
-  assert.ok((await page.textContent('.tabs')).includes('Board')); step('lingua inglese');
+  assert.ok((await page.textContent('.tabs')).includes('Members') && (await page.textContent('.tabs')).includes('Home')); step('lingua inglese');
   await page.click('.seg button:has-text("Français")'); await page.waitForTimeout(300);
-  assert.ok((await page.textContent('.tabs')).includes('Bureau')); step('lingua francese');
+  assert.ok((await page.textContent('.tabs')).includes('Accueil')); step('lingua francese');
   await page.click('.seg button:has-text("Italiano")'); await page.click('.sw8 button[data-t=arancio]');
 
   /* persistenza sessione */
@@ -293,10 +293,10 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* invito con link */
   ({ ctx, page, st } = await newPage(browser, M, 1, log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run'); assert.ok(!page.url().includes('c=')); step('accesso da link di invito (codice rimosso dall\'indirizzo)');
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); assert.ok(!page.url().includes('c=')); step('accesso da link di invito (codice rimosso dall\'indirizzo)');
   /* socio semplice: nessuna area staff, nessun dato riservato */
   assert.strictEqual(await page.locator('button[aria-label="Nuovo Run"]').count(), 0); step('socio: nessun pulsante Nuovo Run');
-  assert.deepStrictEqual(await page.$$eval('.tab', x => x.map(e => e.getAttribute('data-tab'))), ['run', 'meteo', 'quote', 'altro']); await page.waitForSelector('#nx .nx-me .seg'); step('socio: 4 schede e il prossimo Run in grande con la risposta');
+  assert.deepStrictEqual(await page.$$eval('.tab', x => x.map(e => e.getAttribute('data-tab'))), ['home', 'run', 'meteo', 'quote', 'altro']); await page.waitForSelector('#nx .nx-me .seg'); step('socio: 5 schede (Home) e il prossimo Run in grande con la risposta');
   await page.click('.tab[data-tab=altro]'); await page.click('#sa-chapter'); await page.waitForSelector('.sheet.in #chapter'); await page.locator('.sheet.in #chapter .seg button:has-text("Soci")').click(); await page.waitForSelector('.sheet.in .search'); assert.strictEqual(await page.locator('button[aria-label="Nuovo socio"]').count(), 0);
   await page.click('.sheet.in .list .row:has-text("Mario Rossi")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300); const mt = await page.textContent('.sheet.in'); assert.ok(!/Telefono|Invito|@/.test(mt)); step('socio: scheda senza telefono, email e inviti');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -325,8 +325,8 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* ospite: profilo senza permessi */
   ({ ctx, page, st } = await newPage(browser, M, 'ospite', log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run'); await page.waitForTimeout(500);
-  assert.deepStrictEqual(await page.locator('.tabs .tab').evaluateAll(e => e.map(x => x.dataset.tab)), ['run', 'meteo', 'quote', 'altro']); step('ospite: solo Run, Quote e Altro');
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); await page.waitForTimeout(500);
+  assert.deepStrictEqual(await page.locator('.tabs .tab').evaluateAll(e => e.map(x => x.dataset.tab)), ['home', 'run', 'meteo', 'quote', 'altro']); step('ospite: solo Run, Quote e Altro');
   await page.click('.run h3'); await page.waitForSelector('.sheet.in .list'); await page.waitForTimeout(400);
   const ot = await page.textContent('.sheet.in'); assert.ok(!ot.includes('Tappe') && !ot.includes('Navigazione') && !ot.includes('Via Roma') && ot.includes('Ritrovo')); assert.strictEqual(await page.locator('.sheet.in a[href*="maps"]').count() >= 0, true);
   assert.strictEqual(await page.locator('.sheet.in a[href*="google.com/maps/dir"]').count(), 0); step('ospite: nessuna tappa né navigazione');
@@ -337,7 +337,7 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* segreteria: vede dati e quote ma non modifica */
   ({ ctx, page, st } = await newPage(browser, M, 'seg', log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run'); await page.waitForTimeout(400);
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); await page.waitForTimeout(400);
   await page.click('.tab[data-tab=soci]'); await page.waitForSelector('.search'); assert.strictEqual(await page.locator('button[aria-label="Nuovo socio"]').count(), 0);
   await page.click('.list .row:has-text("Mario Rossi")'); await page.waitForSelector('.sheet.in'); await page.waitForTimeout(300);
   const sgt = await page.textContent('.sheet.in'); assert.ok(sgt.includes('Telefono') && sgt.includes('a@b.it') && !sgt.includes('Invito') && !sgt.includes('Modifica')); step('segreteria: vede telefono ed email, nessun invito né modifica');
@@ -348,7 +348,7 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* road captain: gestisce Run e formazione, non soci né profili */
   ({ ctx, page, st } = await newPage(browser, M, 'rc', log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run'); await page.waitForTimeout(400);
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); await page.waitForTimeout(400);
   assert.strictEqual(await page.locator('button[aria-label="Nuovo Run"]').count(), 1);
   await page.click('.tab[data-tab=soci]'); await page.waitForSelector('.search'); assert.strictEqual(await page.locator('button[aria-label="Nuovo socio"]').count(), 0);
   await page.click('.tab[data-tab=altro]'); await page.waitForTimeout(300); const ra = await page.textContent('.view'); assert.ok(ra.includes('Area staff') && ra.includes('Nuovo Run') && !ra.includes('Importa soci') && !ra.includes('Profili di accesso') && !ra.includes('Modalità di pagamento')); step('road captain: strumenti staff limitati ai Run');
@@ -371,15 +371,15 @@ async function newPage(browser, vp, level, log, errors) {
 
   /* PC */
   ({ ctx, page, st } = await newPage(browser, { width: 1280, height: 800 }, 3, log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run'); await page.waitForTimeout(600);
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run'); await page.waitForTimeout(600);
   await page.screenshot({ path: SHOTS + '14-desktop.png' });
   await page.click('.run h3'); await page.waitForTimeout(600); await page.screenshot({ path: SHOTS + '15-desktop-sheet.png' });
   await ctx.close();
 
   /* nessuna pagina deve restare più larga dello schermo */
   ({ ctx, page, st } = await newPage(browser, { width: 320, height: 640 }, 3, log, errors));
-  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.run');
-  for (const tab of ['run', 'soci', 'dir', 'quote', 'altro']) { await page.click('.tab[data-tab=' + tab + ']'); await page.waitForTimeout(250); const sw = await page.evaluate(() => document.documentElement.scrollWidth); if (sw > 321) { const w = await page.evaluate(() => [...document.querySelectorAll('.view *')].filter(e => e.getBoundingClientRect().right > 321).slice(0, 4).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))); assert.fail(tab + ' scrollWidth ' + sw + ' ' + w.join(' | ')); } }
+  await page.goto(BASE + '?c=ABCD2345'); await page.waitForSelector('.tab[data-tab=run]'); await page.click('.tab[data-tab=run]'); await page.waitForSelector('.run');
+  for (const tab of ['home', 'run', 'soci', 'quote', 'altro']) { await page.click('.tab[data-tab=' + tab + ']'); await page.waitForTimeout(250); const sw = await page.evaluate(() => document.documentElement.scrollWidth); if (sw > 321) { const w = await page.evaluate(() => [...document.querySelectorAll('.view *')].filter(e => e.getBoundingClientRect().right > 321).slice(0, 4).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))); assert.fail(tab + ' scrollWidth ' + sw + ' ' + w.join(' | ')); } }
   step('nessuno scorrimento orizzontale a 320px');
   await ctx.close(); await browser.close();
 

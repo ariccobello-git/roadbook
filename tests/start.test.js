@@ -88,7 +88,7 @@ async function run(devName) {
     page.on('pageerror', e => errors.push(devName + ' pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|net::ERR|CORS request did not succeed/.test(m.text())) errors.push(devName + ' console: ' + m.text()); });
     const st = backend(page, who, started, log, multi, sign);
-    await page.goto(BASE); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
+    await page.goto(BASE); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.tab[data-tab=run]', { state: 'attached' }); await page.evaluate(() => { RB.ui.tab = 'run'; RB.render(); }); await page.waitForSelector('.run, #nx');
     return { ctx, page, log, st };
   }
   async function noOverflow(page, label) {

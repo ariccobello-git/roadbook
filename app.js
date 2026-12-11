@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, app = document.getElementById('app');
-  var TABS = [['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_soci'], ['dir', 'dir', 'tab_dir'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', 'tab_altro']];
+  var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_soci'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', 'tab_altro']];
   var lastSig = '', pending = false, installEvt = null, shellKey = '';
   /* Soci e Direttivo servono solo a chi può vedere l'elenco dei soci */
   /* soci: 4 schede (Run, Meteo, Quote, Altro); Soci e Direttivo stanno in Altro → Il Chapter */
@@ -95,14 +95,14 @@
     return ctl;
   };
 
-  function hint(root) {
+  RB.installHint = function (root) {
     var dismissed = false; try { dismissed = localStorage.getItem('rb.hint') === '1'; } catch (e) {}
     if (RB.isStandalone() || dismissed) return;
     var card = h('div', { class: 'card', id: 'install-hint' }, h('h3', null, t('install_title')), h('p', { class: 'sm' }, t('install_other')),
       installEvt && !RB.isIOS() ? h('button', { type: 'button', class: 'btn pri', onclick: installNow }, t('install')) : h('button', { type: 'button', class: 'btn pri', id: 'hint-how', onclick: RB.installGuide }, t('ig_how')),
       h('button', { type: 'button', class: 'btn sec', onclick: function () { try { localStorage.setItem('rb.hint', '1'); } catch (e) {} RB.render(); } }, t('later')));
     root.appendChild(card);
-  }
+  };
 
   function askLogout() {
     RB.ask({ title: t('logout'), msg: t('logout_msg'), ok: t('logout'), danger: true }).then(function (ok) { if (ok) RB.logout(''); });
@@ -111,9 +111,13 @@
   RB.render = function () {
     if (!RB.S.code) { return; }
     if (!document.getElementById('view') || shellKey !== visibleTabs().map(function (x) { return x[0]; }).join()) shell();
-    if (!visibleTabs().some(function (x) { return x[0] === RB.ui.tab; })) RB.ui.tab = 'run';
+    if (!visibleTabs().some(function (x) { return x[0] === RB.ui.tab; })) RB.ui.tab = 'home';
     var main = document.getElementById('view'), y = window.scrollY;
     document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === RB.ui.tab); var s = b.querySelector('span'); var x = TABS.filter(function (q) { return q[0] === b.getAttribute('data-tab'); })[0]; if (s && x) s.textContent = t(x[2]); });
+    /* pallino rosso sulla Home: avvisi non ancora letti */
+    var ht = document.querySelector('.tab[data-tab=home]'), un = RB.noticesUnread ? RB.noticesUnread() : 0, dot = ht && ht.querySelector('.dot');
+    if (ht && un && !dot) ht.appendChild(h('i', { class: 'dot', id: 'home-dot' }, String(un))); else if (dot && un) dot.textContent = String(un); else if (dot) dot.remove();
+    if (ht) ht.setAttribute('aria-label', t('tab_home') + (un ? ' · ' + t('nt_unread_n', un) : ''));
     var bl = document.getElementById('brand-logo'); if (bl) bl.src = RB.logoSrc();
     RB.clear(main);
     if (!RB.S.d) { main.appendChild(h('div', { class: 'empty' }, RB.icon('clock'), h('b', null, t('loading')))); return; }
@@ -125,11 +129,7 @@
     var stb = RB.startBlock(); if (stb) main.appendChild(stb);
     var hb = RB.haltBlock(); if (hb) main.appendChild(hb);
     var lb = RB.lostBlock(); if (lb) main.appendChild(lb);
-    /* avvisi e invito a installare: nella vista Socio vanno sotto il prossimo Run, che resta il primo in vista */
-    var pre = null, at = main.lastChild;
-    if (RB.ui.tab === 'run') { pre = document.createDocumentFragment(); var nb = RB.noticesBlock(); if (nb) pre.appendChild(nb); hint(pre); if (!RB.simpleView()) { main.appendChild(pre); pre = null; } }
     try { RB.views[RB.ui.tab](main); } catch (e) { if (window.console) console.error(e); main.appendChild(h('div', { class: 'empty' }, h('b', null, t('e_generic')))); }
-    if (pre) { var nx = main.querySelector('#nx'); if (nx) nx.after(pre); else main.insertBefore(pre, at ? at.nextSibling : main.firstChild); }
     window.scrollTo(0, y);
   };
 
@@ -149,6 +149,16 @@
   document.addEventListener('focusout', function () { if (pending) { pending = false; setTimeout(RB.render, 150); } });
 
   /* ---------- sezione Altro ---------- */
+  /* Soci e Direttivo in una sola scheda (6.0.0: la Home è l'ottava voce, le schede restano 7 e larghe abbastanza per il pollice) */
+  var socList = RB.views.soci;
+  RB.views.soci = function (root) {
+    var sub = RB.ui.socTab === 'dir' ? 'dir' : 'soci';
+    (sub === 'dir' ? RB.views.dir : socList)(root);
+    var seg = RB.seg([{ v: 'soci', label: t('tab_soci') }, { v: 'dir', label: t('tab_dir') }], sub, function (v) { RB.ui.socTab = v; window.scrollTo(0, 0); RB.render(); });
+    seg.id = 'soc-seg';
+    var top = root.querySelector('.top'); if (top) top.after(seg); else root.insertBefore(seg, root.firstChild);
+  };
+
   RB.views.altro = function (root) {
     var me = RB.S.me, m = RB.mem(me.id) || me, staff = RB.isStaff(), anyTool = staff || RB.can('members_edit') || RB.can('settings_edit') || RB.can('profiles_manage');
     root.appendChild(RB.title(t('tab_altro')));
@@ -174,7 +184,8 @@
     root.appendChild(h('div', { class: 'list', id: 'emg-list' }, emgRow()));
     if (RB.can('emergency_manage')) root.appendChild(h('div', { class: 'list', id: 'sos-manage', style: 'margin-top:10px' }, RB.row({ lead: h('span', { class: 'sos-ic' }, RB.icon('alert')), title: t('sos_manage'), sub: RB.sosCount ? t('sos_open_n', RB.sosCount) : t('sos_manage_sub'), onclick: function () { RB.sosList(); } })));
     root.appendChild(RB.secT(t('dealer')));
-    root.appendChild(h('div', { class: 'list', id: 'dealer-list' }, RB.row({ lead: RB.icon('store'), title: RB.dealerName(), sub: t('dealer_sub'), onclick: function () { RB.dealerSheet(); } })));
+    root.appendChild(h('div', { class: 'list', id: 'dealer-list' }, RB.row({ lead: RB.icon('store'), title: RB.dealerName(), sub: t('dealer_sub'), onclick: function () { RB.dealerSheet(); } }),
+      RB.row({ lead: RB.icon('globe'), title: t('site_open', RB.chapterName()), sub: RB.chapterSite().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), id: 'site-row', href: RB.chapterSite() })));
 
     if (anyTool) {
       root.appendChild(RB.secT(t('area_staff')));
@@ -243,9 +254,10 @@
     var body = h('div', { id: 'chapter' }), box = h('div'), cur = 'dir', ctl;
     function draw() {
       RB.clear(box);
-      RB.views[cur === 'dir' ? 'dir' : 'soci'](box);
+      (cur === 'dir' ? RB.views.dir : socList)(box);
       var top = box.querySelector('.top'); if (top) top.remove();
     }
+    body.appendChild(RB.siteLink('ch-site', true));
     body.appendChild(RB.seg([{ v: 'dir', label: t('tab_dir') }, { v: 'soci', label: t('tab_soci') }], cur, function (v) { cur = v; draw(); }));
     body.appendChild(h('div', { style: 'height:12px' }));
     body.appendChild(box); draw();
@@ -284,11 +296,12 @@
         } }, RB.icon('cam'), t('upload_logo')),
         h('button', { type: 'button', class: 'btn sec', style: 'margin-top:0', onclick: function () { logo = ''; prev.src = 'icon-180.png'; } }, t('remove_logo'))),
       h('p', { class: 'sm' }, t('logo_help')),
-      h('div', { class: 'list', style: 'margin-top:8px' }, RB.field(t('chapter_name'), RB.input('ch-name', c.name || 'Roma Chapter', { max: 60 }))));
+      h('div', { class: 'list', style: 'margin-top:8px' }, RB.field(t('chapter_name'), RB.input('ch-name', c.name || 'Roma Chapter', { max: 60 })), RB.field(t('site_field'), RB.input('ch-site', c.site || RB.SITE_DEFAULT, { type: 'url', max: 200, ph: 'https://' }))));
     var ctl = RB.sheet({ title: t('chapter_settings'), content: box, full: true, leftLabel: t('cancel'),
       right: { label: t('save'), fn: function () {
         var name = RB.val('ch-name'); if (!name) { RB.toast(t('e_dati_mancanti'), 'err'); return; }
-        var v = { name: name }; if (logo) v.logo = logo;
+        var site = RB.val('ch-site'); if (site && !RB.safeUrl(site)) { RB.toast(t('e_link_non_valido'), 'err'); return; }
+        var v = { name: name }; if (logo) v.logo = logo; if (site) v.site = site;
         RB.act(ctl.right, function () { return RB.write('rc_settings_save', { p_key: 'chapter', p_value: v }); }, t('saved')).then(function (x) { if (x && x.ok) ctl.close(true); });
       } } });
   }
@@ -310,7 +323,7 @@
      dopo una pausa lunga la schermata si ricostruisce; se il disegno non riparte, l'app si ricarica
      (codice, dati e GPS del Run sono salvati e riprendono da soli) */
   var hiddenAt = 0, AWAY_MS = 180000;
-  function reloadKeep() { try { if (RB.S.code) sessionStorage.setItem('rb.resume', RB.ui.tab || 'run'); } catch (e) {} location.reload(); }
+  function reloadKeep() { try { if (RB.S.code) sessionStorage.setItem('rb.resume', RB.ui.tab || 'home'); } catch (e) {} location.reload(); }
   function resumed() {
     document.documentElement.classList.remove('bg');
     var away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;

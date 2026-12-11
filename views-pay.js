@@ -229,6 +229,11 @@
     T.runs.forEach(function (o) { if (o.late) out.push({ run: o.run, n: o.late, amount: o.lateAmount }); });
     return out;
   };
+  /* per la Home: «Ho pagato» da confermare e soci in ritardo */
+  RB.payTodo = function () {
+    var T = RBL.payTotals(runsWithFees(), (RB.S.d && RB.S.d.signups) || [], pays(), RB.S.pay.receipts, Date.now());
+    return { claims: (RB.S.pay.claims || []).length, late: T.late || 0 };
+  };
   RB.payBlock = function (root) {
     if (!RB.can('payments_manage')) return;
     var T = RBL.payTotals(runsWithFees(), RB.S.d.signups || [], pays(), RB.S.pay.receipts, Date.now());
