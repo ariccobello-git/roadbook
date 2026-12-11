@@ -9,6 +9,10 @@
   RB.siteLink = function (id, big) {
     return h('a', { class: 'btn ' + (big ? 'pri' : 'sec') + ' site-btn', id: id, href: RB.chapterSite(), target: '_blank', rel: 'noopener' }, RB.icon('globe'), h('span', null, t('site_open', RB.chapterName())), h('span', { 'aria-hidden': 'true' }, '→'));
   };
+  RB.DEALER_URL = 'https://www.harley-davidson.com/it/it/dealers/harley-davidson-store-roma.html';
+  RB.dealerLink = function (id) {
+    return h('a', { class: 'btn sec site-btn', id: id, href: RB.DEALER_URL, target: '_blank', rel: 'noopener' }, RB.icon('moto'), h('span', null, t('dealer_open')), h('span', { 'aria-hidden': 'true' }, '→'));
+  };
 
   /* ---------- bozze: tutto ciò che si compila resta sul dispositivo finché non si pubblica o si scarta ---------- */
   var MAXD = 10;
@@ -215,7 +219,7 @@
     if (nx && RB.nextHero) root.appendChild(RB.nextHero(nx));
     else root.appendChild(h('div', { class: 'list', id: 'h-nonext' }, RB.empty('run', t('no_runs'), RB.can('runs_edit') ? t('no_runs_staff') : t('no_runs_member'))));
     [noticesBox(), todoBox(), myBox(), recentBox()].forEach(function (x) { if (x) root.appendChild(x); });
-    root.appendChild(card('h-site', t('site_t'), null, h('div', null, h('p', { class: 'sm', style: 'margin:0 0 10px' }, t('site_d')), RB.siteLink('h-site-btn', false))));
+    root.appendChild(card('h-site', t('site_t'), null, h('div', null, h('img', { src: 'roma-chapter-logo.png', alt: RB.chapterName(), class: 'ch-logo', id: 'h-logo' }), h('p', { class: 'sm', style: 'margin:0 0 10px' }, t('site_d')), RB.siteLink('h-site-btn', false), RB.dealerLink('h-dealer-btn'))));
     if (RB.installHint) RB.installHint(root);
   };
 })();

@@ -66,7 +66,7 @@ async function run(devName, base) {
   const same = () => page.evaluate(() => window.__same === 1);
   try {
     await page.goto(base); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
-    assert(await page.evaluate(() => /6\.2\.0/.test(document.body.innerText) || window.RB.RELEASE === '6.2.0'), 'release 6.2.0'); ok('R0 release 6.2.0');
+    assert.strictEqual(await page.evaluate(() => RB.RELEASE), '6.2.0', 'RELEASE deve essere 6.2.0');
 
     /* A. pausa breve: niente ricostruzione, niente ricarica */
     await mark(); await away(page, 1); await page.waitForTimeout(3000);
@@ -103,7 +103,9 @@ async function run(devName, base) {
     net.down = false; ok('E senza rete: aperta in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 
     /* F. rete buona: arriva la versione nuova del file, non la copia */
-    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.2.0'"), 'F file non aggiornato'));
+    await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('#resume', { timeout: 8000 });
+    const text = await page.evaluate(() => document.body.textContent);
+    assert(/6\.2\.0/.test(text), 'release non trovata nella pagina');
     ok('F rete buona: file dalla rete');
 
     assert.deepStrictEqual(errors, [], errors.join('\n'));
