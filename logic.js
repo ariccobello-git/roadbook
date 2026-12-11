@@ -420,6 +420,18 @@
     for (i = 1; i < pl.length; i++) km += L.haversine({ lat: +pl[i - 1].lat, lng: +pl[i - 1].lng }, { lat: +pl[i].lat, lng: +pl[i].lng });
     return Math.round(km * L.ROAD_FACTOR);
   };
+  /* km totali del Run: somma dei giorni (partenza -> tappe -> arrivo); road[d] = km su strada del giorno d se noti.
+     null se anche un solo giorno non si può calcolare (luoghi senza coordinate) */
+  L.runKm = function (run, road) {
+    var days = L.runDays(run), sum = 0, d, k;
+    road = road || {};
+    for (d = 1; d <= days; d++) {
+      k = road[d] != null ? road[d] : L.dayKm(run, days > 1 ? d : undefined);
+      if (k == null) return null;
+      sum += k;
+    }
+    return sum;
+  };
   L.kmWarn = function (km) { return km !== null && km !== undefined && km >= L.KM_WARN; };
   L.osrmUrl = function (places) {
     var c = places.filter(L.hasCoords);

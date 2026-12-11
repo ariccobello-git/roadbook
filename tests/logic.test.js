@@ -147,6 +147,14 @@ t('distanze e 500 km', ()=>{
   const run={days:1,meeting:{name:'Fungo',lat:41.824428,lng:12.462984},dest:{name:'Milano',lat:45.4642,lng:9.19}};
   const km=L.dayKm(run); assert.ok(km>=595&&km<=610,'km '+km); assert.ok(L.kmWarn(km));
   assert.strictEqual(L.dayKm({meeting:{lat:1,lng:1},dest:{addr:'x'}}),null); assert.strictEqual(L.dayKm({meeting:{lat:1,lng:1}}),null); assert.strictEqual(L.dayKm({}),null);
+  /* km totali del Run: somma dei tratti di tutti i giorni; su strada dove noti; null se un giorno non si calcola */
+  const A={name:'A',lat:41.9,lng:12.5}, B={name:'B',lat:42.0,lng:12.5}, C={name:'C',lat:42.1,lng:12.5};
+  const one={days:1,meeting:A,dest:C,stops:[B]}; assert.strictEqual(L.runKm(one), L.dayKm(one)); assert.strictEqual(L.runKm(one,{1:30}),30);
+  assert.strictEqual(L.runKm({days:1,meeting:A,dest:C,stops:[]}), L.runKm(one), 'tappa in linea retta: stessa somma');
+  const two={days:2,meeting:A,dest:A,stops:[B,{...C,day:1,end:true}]}; const k1=L.dayKm(two,1), k2=L.dayKm(two,2);
+  assert.ok(k1>0&&k2>0); assert.strictEqual(L.runKm(two), k1+k2); assert.strictEqual(L.runKm(two,{2:50}), k1+50);
+  assert.strictEqual(L.runKm({days:2,meeting:A,dest:C,stops:[]}),null,'manca il pernottamento del giorno 1');
+  assert.strictEqual(L.runKm({days:1,meeting:A,dest:{addr:'Frascati'}}),null); assert.strictEqual(L.runKm({days:1,meeting:A}),null); assert.strictEqual(L.runKm({}),null);
   assert.strictEqual(L.hasCoords({lat:'41.8',lng:'12.4'}),true); assert.strictEqual(L.hasCoords({lat:null,lng:1}),false); assert.strictEqual(L.hasCoords({lat:'',lng:''}),false);
 });
 t('giorni e punti di navigazione', ()=>{

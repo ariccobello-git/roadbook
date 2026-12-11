@@ -97,6 +97,7 @@ button.row:active,a.row:active{background:var(--fill)}
 .field input,.field textarea,.field select{width:100%;border:0;background:transparent;outline:0;font-size:17px;padding:4px 0;min-height:28px;appearance:none;-webkit-appearance:none}
 .field textarea{resize:vertical;min-height:70px}
 .field input::placeholder,.field textarea::placeholder{color:var(--mu);opacity:.6}
+.field input[readonly]{color:var(--acc-t);font-weight:600;cursor:default}
 .search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:99px;padding:9px 12px;margin:0 0 12px}
 .search input{flex:1;border:0;background:transparent;outline:0;font-size:17px;min-width:0}
 .search .ic{width:18px;height:18px;color:var(--mu)}
