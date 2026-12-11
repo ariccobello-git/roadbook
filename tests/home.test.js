@@ -89,6 +89,12 @@ async function run(devName) {
   assert.equal(await page.getAttribute('#h-site-btn', 'href'), 'https://www.romachapter.com/'); assert.equal(await page.getAttribute('#h-site-btn', 'target'), '_blank');
   assert.deepStrictEqual(await page.$$eval('.tab', x => x.map(e => e.dataset.tab)), ['home', 'run', 'meteo', 'soci', 'quote', 'altro']);
   await noOverflow(page, 'home'); ok('A1 Home con le 6 sezioni; Direttivo dentro Soci');
+  /* A2. Release sempre visibile a piè di pagina, sopra il contenuto ma sotto finestre e barra schede, e non cliccabile */
+  const rf = await page.evaluate(() => { const e = document.getElementById('relfoot'), r = e.getBoundingClientRect(), c = getComputedStyle(e), tb = document.querySelector('.tabs').getBoundingClientRect(), ov = tb.left < r.right && r.left < tb.right && tb.top < r.bottom && r.top < tb.bottom;
+    return { txt: e.textContent, rel: RB.RELEASE, pos: c.position, pe: c.pointerEvents, vis: r.width > 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.top >= 0, ov }; });
+  assert.equal(rf.txt, 'v' + rf.rel); assert.equal(rf.pos, 'fixed'); assert.equal(rf.pe, 'none'); assert(rf.vis, 'A2 release fuori schermo ' + JSON.stringify(rf)); assert(!rf.ov, 'A2 release sovrapposta alla barra schede');
+  await page.locator('.tab[data-tab=altro]').click(); await page.waitForTimeout(300); assert(await page.locator('#relfoot').isVisible(), 'A2 release sparita cambiando scheda');
+  await page.locator('.tab[data-tab=home]').click(); await page.waitForSelector('#h-notices'); ok('A2 release a piè di pagina su ogni scheda');
 
   /* B. Avvisi: uno non letto, pallino sulla scheda; aprendolo diventa letto e il server lo registra */
   assert.equal(await page.locator('#notices .notice.unread').count(), 1); assert.equal((await page.locator('#home-dot').innerText()).trim(), '1');

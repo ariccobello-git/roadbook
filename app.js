@@ -70,7 +70,7 @@
       } }, RB.icon(x[1]), h('span', null, t(x[2]))));
     });
     tabs.appendChild(h('button', { type: 'button', class: 'side-out', id: 'side-out', onclick: askLogout }, RB.icon('out'), h('span', null, t('logout'))));
-    app.appendChild(h('div', { class: 'shell' }, tabs, h('main', { class: 'view', id: 'view' })));
+    app.appendChild(h('div', { class: 'shell' }, tabs, h('main', { class: 'view', id: 'view' }), h('div', { class: 'relfoot', id: 'relfoot', 'aria-hidden': 'true' }, 'v' + RB.RELEASE)));
   }
 
   RB.isStandalone = function () { return !!((window.navigator && navigator.standalone) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); };
