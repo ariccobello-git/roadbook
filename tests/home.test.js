@@ -89,6 +89,12 @@ async function run(devName) {
   assert.equal(await page.getAttribute('#h-site-btn', 'href'), 'https://www.romachapter.com/'); assert.equal(await page.getAttribute('#h-site-btn', 'target'), '_blank');
   assert.deepStrictEqual(await page.$$eval('.tab', x => x.map(e => e.dataset.tab)), ['home', 'run', 'meteo', 'soci', 'quote', 'altro']);
   await noOverflow(page, 'home'); ok('A1 Home con le 6 sezioni; Direttivo dentro Soci');
+  /* A2. Release sempre visibile a piè di pagina, sopra il contenuto ma sotto finestre e barra schede, e non cliccabile */
+  const rf = await page.evaluate(() => { const e = document.getElementById('relfoot'), r = e.getBoundingClientRect(), c = getComputedStyle(e), tb = document.querySelector('.tabs').getBoundingClientRect(), ov = tb.left < r.right && r.left < tb.right && tb.top < r.bottom && r.top < tb.bottom;
+    return { txt: e.textContent, rel: RB.RELEASE, pos: c.position, pe: c.pointerEvents, vis: r.width > 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.top >= 0, ov }; });
+  assert.equal(rf.txt, 'v' + rf.rel); assert.equal(rf.pos, 'fixed'); assert.equal(rf.pe, 'none'); assert(rf.vis, 'A2 release fuori schermo ' + JSON.stringify(rf)); assert(!rf.ov, 'A2 release sovrapposta alla barra schede');
+  await page.locator('.tab[data-tab=altro]').click(); await page.waitForTimeout(300); assert(await page.locator('#relfoot').isVisible(), 'A2 release sparita cambiando scheda');
+  await page.locator('.tab[data-tab=home]').click(); await page.waitForSelector('#h-notices'); ok('A2 release a piè di pagina su ogni scheda');
 
   /* B. Avvisi: uno non letto, pallino sulla scheda; aprendolo diventa letto e il server lo registra */
   assert.equal(await page.locator('#notices .notice.unread').count(), 1); assert.equal((await page.locator('#home-dot').innerText()).trim(), '1');
@@ -133,7 +139,8 @@ async function run(devName) {
   /* F. Modifica di un Run esistente: la bozza tiene l'id e riprende la modifica dello stesso Run */
   await page.evaluate(id => RB.runForm(id), ID(50)); await page.waitForSelector('#rf-title'); await page.fill('#rf-title', 'Castelli Romani'); await waitDrafts(page, 1);
   await page.locator('.sheet:has(#rf-title) .sb.l').click(); await page.waitForTimeout(500);
-  assert(/Bozza salvata sul telefono/.test(await page.locator('.toast').last().innerText()), 'F1 avviso bozza salvata');
+  /* cerca il toast giusto, non .last(): su WebKit lento l'ultimo può essere un altro toast */
+  await page.waitForSelector('.toast:has-text("Bozza salvata sul telefono")', { timeout: 5000 }).catch(() => assert.fail('F1 avviso bozza salvata'));
   dl = await drafts(page); assert.equal(dl[0].data.id, ID(50));
   await page.evaluate(() => RB.draftResume(RB.drafts.list()[0])); await page.waitForSelector('#rf-title'); assert.equal(await page.inputValue('#rf-title'), 'Castelli Romani');
   await page.locator('.sheet:has(#rf-title) .sb.r').click(); await page.waitForFunction(() => !document.getElementById('rf-title'), null, { timeout: 6000 });
