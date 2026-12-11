@@ -69,7 +69,7 @@
           var all = RB.members().filter(function (m) { return m.active; });
           var profs = RB.profiles(), dirKeys = {};
           profs.forEach(function (p) { if (p.in_direttivo) dirKeys[p.key] = true; });
-          all.sort(function (a, b) { return (a.last_name || '').localeCompare(b.last_name || '') || (a.first_name || '').localeCompare(b.first_name || ''); });
+          all.sort(RB.byName);
           var shown = 0;
           all.forEach(function (m) {
             var isDir = !!dirKeys[m.title];

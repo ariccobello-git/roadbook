@@ -24,7 +24,7 @@
     var inp = h('input', { type: 'search', placeholder: t('search'), '.value': RB.ui.q, autocomplete: 'off', oninput: function () { RB.ui.q = inp.value.trim().toLowerCase(); draw(); } });
     root.appendChild(h('div', { class: 'search' }, RB.icon('search'), inp));
     root.appendChild(RB.seg([{ v: 'all', label: t('f_all') }, { v: 'org', label: t('f_org') }, { v: 'soci', label: t('f_soci') }], RB.ui.memFilter, function (v) { RB.ui.memFilter = v; draw(); }));
-    root.appendChild(h('div', { style: 'height:12px' }));
+    root.appendChild(h('div', { class: 'mem-sort' }, h('span', { class: 'sm' }, t('rep_sort_by')), RB.seg([{ v: 'rank', label: t('sort_rank') }, { v: 'az', label: 'A-Z' }], RB.ui.memSort || 'rank', function (v) { RB.ui.memSort = v; draw(); }, 'mini')));
     root.appendChild(list);
     function draw() {
       RB.clear(list);
@@ -35,6 +35,7 @@
         if (f === 'soci' && m.title !== 'socio') return false;
         return !q || (RB.fullName(m) + ' ' + (m.bike || '') + ' ' + (m.tessera || '')).toLowerCase().indexOf(q) >= 0;
       });
+      src.sort(RB.ui.memSort === 'az' ? RB.byName : RB.byRank());
       if (!src.length) { list.appendChild(RB.empty('soci', t('no_results'), RB.members().length ? '' : (admin ? t('no_members_admin') : ''))); return; }
       var box = h('div', { class: 'list' });
       src.forEach(function (m) {

@@ -216,6 +216,7 @@
     enter: ["Entra", "Enter", "Entrer"],
     export_xls: ["Esporta soci in Excel", "Export members to Excel", "Exporter les membres vers Excel"],
     f_all: ["Tutti", "All", "Tous"], f_datetime: ["Data e ora", "Date and time", "Date et heure"], f_notes: ["Note", "Notes", "Notes"],
+    sort_rank: ["Carica", "Role", "Fonction"],
     f_org: ["Organizzazione", "Organisation", "Organisation"], f_soci: ["Soci", "Members", "Membres"], f_title: ["Titolo", "Title", "Titre"],
     f_title_ph: ["Es. Giro dei Castelli Romani", "E.g. Castelli Romani loop", "Ex. Boucle des Castelli Romani"],
     first_name: ["Nome", "First name", "Prénom"],
