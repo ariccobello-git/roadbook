@@ -9,7 +9,7 @@
   RB.siteLink = function (id, big) {
     return h('a', { class: 'btn ' + (big ? 'pri' : 'sec') + ' site-btn', id: id, href: RB.chapterSite(), target: '_blank', rel: 'noopener' }, RB.icon('globe'), h('span', null, t('site_open', RB.chapterName())), h('span', { 'aria-hidden': 'true' }, '→'));
   };
-  RB.DEALER_URL = 'https://www.harley-davidson.com/it/it/dealers/harley-davidson-store-roma.html';
+  RB.DEALER_URL = 'https://www.harley-davidson-store-roma.it/';
   RB.dealerLink = function (id) {
     return h('a', { class: 'btn sec site-btn', id: id, href: RB.DEALER_URL, target: '_blank', rel: 'noopener' }, RB.icon('moto'), h('span', null, t('dealer_open')), h('span', { 'aria-hidden': 'true' }, '→'));
   };
