@@ -166,7 +166,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.click('button[aria-label="Nuovo Run"]'); await page.waitForSelector('.sheet.in .row.act');
   assert.ok((await page.textContent('.sheet.in')).includes('Copia da: '), 'scelta: copia dall\'ultimo Run'); await page.click('.sheet.in .row.act:has-text("da zero")'); await page.waitForSelector('#rf-title');
   assert.ok(!(await page.locator('#rf-url').isVisible()), 'opzioni secondarie nascoste in un nuovo Run'); await page.click('#rf-more'); assert.ok(await page.locator('#rf-url').isVisible());
-  await page.fill('#rf-title', 'Giro di prova'); await page.fill('#rf-km', '80'); await page.fill('#rf-url', 'javascript:alert(1)');
+  await page.fill('#rf-title', 'Giro di prova'); await page.fill('#rf-url', 'javascript:alert(1)');
   await tclick('.sb.r'); await page.waitForTimeout(300);
   assert.ok(!log.some(l => l.fn === 'rc_run_save' && l.body.p.title === 'Giro di prova')); step('link non http respinto dal client');
   await page.fill('#rf-fee', '15.5'); await tclick('.row:has-text("Quote, sistemazioni e rate")'); await page.waitForSelector('.pe-preset');
