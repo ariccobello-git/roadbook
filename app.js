@@ -257,7 +257,9 @@
       (cur === 'dir' ? RB.views.dir : socList)(box);
       var top = box.querySelector('.top'); if (top) top.remove();
     }
+    body.appendChild(h('img', { src: 'roma-chapter-logo.png', alt: RB.chapterName(), class: 'ch-logo', id: 'ch-logo' }));
     body.appendChild(RB.siteLink('ch-site', true));
+    body.appendChild(RB.dealerLink('ch-dealer'));
     body.appendChild(RB.seg([{ v: 'dir', label: t('tab_dir') }, { v: 'soci', label: t('tab_soci') }], cur, function (v) { cur = v; draw(); }));
     body.appendChild(h('div', { style: 'height:12px' }));
     body.appendChild(box); draw();
