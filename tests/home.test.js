@@ -139,7 +139,8 @@ async function run(devName) {
   /* F. Modifica di un Run esistente: la bozza tiene l'id e riprende la modifica dello stesso Run */
   await page.evaluate(id => RB.runForm(id), ID(50)); await page.waitForSelector('#rf-title'); await page.fill('#rf-title', 'Castelli Romani'); await waitDrafts(page, 1);
   await page.locator('.sheet:has(#rf-title) .sb.l').click(); await page.waitForTimeout(500);
-  assert(/Bozza salvata sul telefono/.test(await page.locator('.toast').last().innerText()), 'F1 avviso bozza salvata');
+  /* cerca il toast giusto, non .last(): su WebKit lento l'ultimo può essere un altro toast */
+  await page.waitForSelector('.toast:has-text("Bozza salvata sul telefono")', { timeout: 5000 }).catch(() => assert.fail('F1 avviso bozza salvata'));
   dl = await drafts(page); assert.equal(dl[0].data.id, ID(50));
   await page.evaluate(() => RB.draftResume(RB.drafts.list()[0])); await page.waitForSelector('#rf-title'); assert.equal(await page.inputValue('#rf-title'), 'Castelli Romani');
   await page.locator('.sheet:has(#rf-title) .sb.r').click(); await page.waitForFunction(() => !document.getElementById('rf-title'), null, { timeout: 6000 });
