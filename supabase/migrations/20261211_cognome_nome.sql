@@ -1,4 +1,4 @@
--- 6.1.0 · I nomi composti dal server (SOS, notifiche push, aiuti «Mi sono perso»)
+-- 6.3.0 · I nomi composti dal server (SOS, notifiche push, aiuti «Mi sono perso»)
 -- diventano «Cognome Nome», come nel resto dell'app.
 -- Riscrive solo il frammento che compone il nome, partendo dalla definizione attuale
 -- di ogni funzione: nessun altro cambiamento. Si può rilanciare senza effetti.

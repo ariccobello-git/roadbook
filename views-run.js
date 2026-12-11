@@ -625,16 +625,16 @@
     var last = RB.runs().filter(function (r) { return r.status !== 'annullato'; }).sort(function (a, b) { return new Date(b.run_date) - new Date(a.run_date); })[0];
     var startISO = nextSunday9();
     if (last) { var lh = new Date(last.run_date), d = new Date(startISO); d.setHours(lh.getHours(), lh.getMinutes(), 0, 0); startISO = d.toISOString(); }
-    var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], ends: {}, dest: null, km: '', fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '', pub: false, nav: 'google', starter: null, dayStarts: {}, pay: { causale: '', rooms: [], extras: [], inst: [] } };
+    var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], ends: {}, dest: null, km: '', kmRoad: false, fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '', pub: false, nav: 'google', starter: null, dayStarts: {}, pay: { causale: '', rooms: [], extras: [], inst: [] } };
     var STEPS = 7, step = 0, ctl;
     /* ripresa di una bozza salvata sul dispositivo */
     if (draft && draft.data && draft.data.wz) { wz = Object.assign(wz, draft.data.wz); wz.pay = Object.assign({ causale: '', rooms: [], extras: [], inst: [] }, wz.pay); step = Math.max(0, Math.min(STEPS - 1, +draft.data.step || 0)); }
-    function hasData() { return !!(String(wz.title).trim() || wz.meeting || wz.dest || wz.stops.length || wz.notes || wz.url || wz.km || wz.starter || wz.pay.rooms.length || wz.pay.extras.length || wz.pay.inst.length); }
+    function hasData() { return !!(String(wz.title).trim() || wz.meeting || wz.dest || wz.stops.length || wz.notes || wz.url || wz.starter || wz.pay.rooms.length || wz.pay.extras.length || wz.pay.inst.length); }
     /* legge i campi di testo del passo corrente senza validare, per non perderli tornando indietro o annullando */
     function syncInputs() {
       if (document.getElementById('wz-title') != null) wz.title = RB.val('wz-title');
       if (document.getElementById('wz-dt')) { var v = RB.val('wz-dt'); if (v) wz.dt = v; }
-      if (document.getElementById('wz-fee') != null) { wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc'); wz.km = RB.val('wz-km'); wz.url = RB.val('wz-url'); }
+      if (document.getElementById('wz-fee') != null) { wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc'); wz.url = RB.val('wz-url'); }
     }
 
     /* ogni passo: titolo, nodo del contenuto e, per avanzare, una funzione che salva i dati e dice se sono validi */
@@ -721,9 +721,10 @@
       box.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('moto'), title: t('starter'), sub: sm ? RB.fullName(sm) : t('starter_none'), id: 'wz-starter',
         onclick: function () { syncInputs(); RB.pickMember({ title: t('starter'), list: function () { return RB.members().filter(function (m) { return m.active; }); }, mark: function (m) { return m.id === wz.starter; }, onPick: function (m) { wz.starter = m.id; render(); } }); } })));
       box.appendChild(h('p', { class: 'sm', style: 'padding:0 14px 4px' }, t('starter_help'), sm ? h('button', { type: 'button', class: 'lnk', onclick: function () { wz.starter = null; RB.feel('tap'); render(); } }, t('starter_clear')) : null));
-      /* percorso: km, visibile ai soci, navigatore, link */
+      /* percorso: km calcolati dalle tappe, visibile ai soci, navigatore, link */
       box.appendChild(RB.secT(t('route_title')));
-      box.appendChild(h('div', { class: 'list' }, RB.field(t('distance') + ' (km)', RB.input('wz-km', wz.km, { type: 'number', mode: 'numeric', min: 0 }))));
+      refreshKm();
+      box.appendChild(h('div', { class: 'list' }, kmRow()));
       box.appendChild(h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'row' }, h('span', { class: 'rt' }, h('b', null, t('route_public')), h('span', null, t('route_public_help'))), RB.toggle(wz.pub, function (v) { wz.pub = v; }))));
       box.appendChild(RB.secT(t('nav_tool')));
       box.appendChild(RB.seg([{ v: 'google', label: t('nav_google') }, { v: 'none', label: t('nav_none') }], wz.nav, function (v) { wz.nav = v; }));
@@ -744,7 +745,7 @@
       return box;
     }
     function commitDetails() {
-      wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc'); wz.km = RB.val('wz-km'); wz.url = RB.val('wz-url');
+      wz.fee = RB.val('wz-fee'); wz.max = RB.val('wz-max'); wz.until = RB.val('wz-until'); wz.notes = RB.val('wz-desc'); wz.url = RB.val('wz-url');
       if (wz.until && new Date(wz.until) > new Date(wz.dt)) { RB.toast(t('e_until_after'), 'err'); return false; }
       if (wz.url && !RB.safeUrl(wz.url)) { RB.toast(t('e_link_non_valido'), 'err'); return false; }
       return true;
@@ -752,6 +753,26 @@
 
     function sumRow(label, value, toStep, miss) {
       return RB.row({ title: label, sub: value || t('wz_empty'), cls: miss ? 'need' : '', onclick: function () { step = toStep; render(); } });
+    }
+    /* km totali: somma dei tratti partenza -> tappe -> pernottamenti -> arrivo; non si scrivono a mano */
+    function wzRun() {
+      var ends = [];
+      Object.keys(wz.ends).forEach(function (k) { var e = wz.ends[k]; if (e && +k < wz.days && (e.name || e.addr)) ends.push(e); });
+      return { meeting: wz.meeting, dest: wz.dest, days: wz.days, stops: wz.stops.filter(function (s) { return String(s.name || '').trim() || String(s.addr || '').trim(); }).concat(ends) };
+    }
+    function kmRow() {
+      var ok = wz.km !== '';
+      return RB.row({ title: t('km_total'), sub: ok ? t('km_auto_help') : t('km_unknown'), value: ok ? (wz.kmRoad ? '' : '~') + wz.km + ' km' : '—', id: 'wz-km', cls: 'kmauto' });
+    }
+    var kmSeq = 0;
+    function refreshKm() {
+      var k = RBL.runKm(wzRun()), my = ++kmSeq;
+      wz.km = k == null ? '' : String(k); wz.kmRoad = false;
+      RB.geo.runKm(wzRun()).then(function (x) {
+        if (my !== kmSeq) return;
+        wz.km = x.km == null ? '' : String(x.km); wz.kmRoad = x.road && x.km != null;
+        var el = document.getElementById('wz-km'); if (el) el.replaceWith(kmRow());
+      });
     }
     function stepSummary() {
       var box = h('div', null), miss = RBL.runMissing({ title: wz.title, run_date: wz.dt, meeting: wz.meeting });
@@ -763,6 +784,8 @@
       L1.appendChild(sumRow(t('meeting'), wz.meeting ? RB.placeLabel(wz.meeting) : '', 2, miss.indexOf('meeting') >= 0));
       L1.appendChild(sumRow(t('stops'), wz.stops.filter(function (s) { return s.name || s.addr; }).map(function (s) { return (s.time ? s.time + ' ' : '') + (s.name || s.addr); }).join(' · '), 3, false));
       L1.appendChild(sumRow(t('destination'), wz.dest ? RB.placeLabel(wz.dest) : '', 4, false));
+      refreshKm();
+      L1.appendChild(kmRow());
       box.appendChild(L1);
       var bits = [];
       if (wz.fee) bits.push(RB.fmt.money(wz.fee));
@@ -772,7 +795,6 @@
       if (wz.max) bits.push(wz.max + ' ' + t('max_places').toLowerCase());
       if (wz.until) bits.push(t('signup_until') + ': ' + RB.fmt.full(wz.until));
       bits.push(t('diff_' + wz.difficulty));
-      if (wz.km) bits.push(wz.km + ' km');
       var sm = wz.starter ? RB.mem(wz.starter) : null;
       if (sm) bits.push(t('starter') + ': ' + RB.fullName(sm));
       var L2 = h('div', { class: 'list', style: 'margin-top:12px' });
@@ -1025,7 +1047,7 @@
     var seed = opts && opts.seed, auto;
     var r = seed ? seed : id ? RB.run(id) : null;
     if (r && !seed && opts && opts.clone) r = Object.assign({}, r, { id: null, status: 'programmato', run_date: nextSunday9(), km: r.km, formation: [], formation_published: false, title: r.title });
-    var ST = { causale: r ? r.causale || '' : '', rooms: r ? RBL.rooms(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], extras: r ? RBL.extras(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], inst: r && !(opts && opts.clone) ? (r.installments || []).map(function (x) { return { due_on: String(x.due_on).slice(0, 10), pct: String(x.pct) }; }) : [], days: r ? RBL.runDays(r) : 1, day: 1, dismissed: {}, dismissedOver: {}, kmTouched: !!(r && r.km), pub: !!(r && r.route_public), starter: r ? r.starter_id || null : null, dayStarts: Object.assign({}, r && r.day_starts) };
+    var ST = { causale: r ? r.causale || '' : '', rooms: r ? RBL.rooms(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], extras: r ? RBL.extras(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], inst: r && !(opts && opts.clone) ? (r.installments || []).map(function (x) { return { due_on: String(x.due_on).slice(0, 10), pct: String(x.pct) }; }) : [], days: r ? RBL.runDays(r) : 1, day: 1, dismissed: {}, dismissedOver: {}, kmBase: r && r.km != null ? String(r.km) : '', pub: !!(r && r.route_public), starter: r ? r.starter_id || null : null, dayStarts: Object.assign({}, r && r.day_starts) };
     var meeting = r ? (r.meeting || (r.meeting_point ? { name: '', addr: r.meeting_point, kind: 'altro' } : null)) : null;
     var dest = r ? (r.dest || (r.destination ? { name: '', addr: r.destination, kind: 'altro' } : null)) : null;
     var stops = r && r.stops ? r.stops.map(function (s) { return { time: s.time || '', name: s.name || '', addr: s.addr || '', kind: s.kind || 'altro', lat: s.lat, lng: s.lng, day: parseInt(s.day, 10) || 1, end: !!s.end }; }) : [];
@@ -1037,10 +1059,23 @@
 
     function snapshot() { return { meeting: meeting, dest: dest, days: ST.days, stops: stops.map(function (s) { return s; }) }; }
     function dayKmOf(d) { return routed[d] != null ? routed[d] : RBL.dayKm(snapshot(), ST.days > 1 ? d : undefined); }
-    function totalKm() { var d, sum = 0, ok = false; for (d = 1; d <= ST.days; d++) { var k = dayKmOf(d); if (k != null) { sum += k; ok = true; } } return ok ? sum : null; }
+    /* km totali calcolati dalle tappe (su strada se possibile); senza coordinate resta il valore già salvato o incollato */
     function syncKm() {
-      var k = totalKm(), el = document.getElementById('rf-km');
-      if (el && !ST.kmTouched && k != null) el.value = k;
+      var k = RBL.runKm(snapshot(), routed);
+      if (kmInput) kmInput.value = k != null ? k : ST.kmBase;
+    }
+    var kmSeq = 0, kmTimer = null;
+    function autoRoad() {
+      var my = ++kmSeq;
+      clearTimeout(kmTimer);
+      kmTimer = setTimeout(function () {
+        RB.geo.runKm(snapshot()).then(function (x) {
+          if (my !== kmSeq) return;
+          var warn = RBL.kmWarn(dayKmOf(ST.day));
+          routed = x.byDay; syncKm(); drawKm();
+          if (warn !== RBL.kmWarn(dayKmOf(ST.day))) drawPanel();
+        });
+      }, 500);
     }
     function endStop(d) { var i; for (i = 0; i < stops.length; i++) if (stops[i].end && stops[i].day === d) return stops[i]; return null; }
     function setEnd(d, p) {
@@ -1074,7 +1109,7 @@
         if (yes) addDayAfterEnd(); else drawPanel();
       });
     }
-    function changedAll() { routed = {}; drawPanel(); drawKm(); syncKm(); drawNeed(); }
+    function changedAll() { routed = {}; drawPanel(); drawKm(); syncKm(); drawNeed(); autoRoad(); }
     function needMark(el, miss) { if (ST.check && miss) el.classList.add('need'); return el; }
 
     /* ---------- campi da completare e programma incollato ---------- */
@@ -1138,7 +1173,7 @@
       setVal('rf-title', P.title);
       if (P.date) { setVal('rf-dt', P.date + 'T' + (P.time || '09:00')); ST.dateNeed = false; if (!P.time) ST.verify.push(t('pg_v_time')); }
       else ST.dateNeed = true;
-      if (P.km) { setVal('rf-km', P.km); ST.kmTouched = true; }
+      if (P.km) ST.kmBase = String(P.km);
       setVal('rf-fee', P.fee); setVal('rf-max', P.max); setVal('rf-until', P.until);
       if (P.url && !RB.val('rf-url')) setVal('rf-url', P.url);
       if (P.notes) { var de = document.getElementById('rf-desc'); if (de) de.value = (de.value.trim() ? de.value.trim() + '\n\n' : '') + P.notes; if (de) de.value = de.value.slice(0, 1500); }
@@ -1198,7 +1233,7 @@
         var from = endStop(d - 1) || meeting;
         panel.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('pin'), title: t('day_start'), sub: from ? RB.placeLabel(from) : t('pp_choose'), go: false })));
       }
-      panel.appendChild(RB.secT(t('stops'), h('span', { style: 'display:flex;gap:6px' }, h('button', { type: 'button', class: 'btn ghost sm2', id: 'rf-gpx', onclick: function () { RB.gpxPick(function (g) { g.stops.forEach(function (p) { if (stops.length < 40) stops.push({ time: '', name: p.name, addr: '', kind: 'altro', lat: p.lat, lng: p.lng, day: d, end: false }); }); if (g.km && !ST.kmTouched) { var kk = document.getElementById('rf-km'); if (kk && !kk.value) kk.value = g.km; } drawPanel(); RB.toast(t('x2_gpx_ok', g.stops.length)); }); } }, 'GPX'), h('button', { type: 'button', class: 'btn ghost sm2', onclick: function () { if (stops.length < 40) { stops.push({ time: '', name: '', addr: '', kind: 'altro', day: d, end: false }); drawPanel(); } } }, RB.icon('plus'), t('add')))));
+      panel.appendChild(RB.secT(t('stops'), h('span', { style: 'display:flex;gap:6px' }, h('button', { type: 'button', class: 'btn ghost sm2', id: 'rf-gpx', onclick: function () { RB.gpxPick(function (g) { g.stops.forEach(function (p) { if (stops.length < 40) stops.push({ time: '', name: p.name, addr: '', kind: 'altro', lat: p.lat, lng: p.lng, day: d, end: false }); }); if (g.km) ST.kmBase = String(g.km); changedAll(); RB.toast(t('x2_gpx_ok', g.stops.length)); }); } }, 'GPX'), h('button', { type: 'button', class: 'btn ghost sm2', onclick: function () { if (stops.length < 40) { stops.push({ time: '', name: '', addr: '', kind: 'altro', day: d, end: false }); drawPanel(); } } }, RB.icon('plus'), t('add')))));
       var mine = RBL.sortStops(stops.filter(function (s) { return s.day === d && !s.end; }));
       if (!mine.length) panel.appendChild(h('p', { class: 'sm', style: 'padding:0 6px' }, t('stops_none')));
       mine.forEach(function (s, i) { panel.appendChild(stopCard(s, i)); });
@@ -1222,20 +1257,7 @@
       RB.clear(kmInfo);
       var d, parts = [];
       for (d = 1; d <= ST.days; d++) { var k = dayKmOf(d); if (k != null) parts.push((ST.days > 1 ? t('day_n', d) + ': ' : '') + (routed[d] != null ? '' : '~') + k + ' km'); }
-      kmInfo.appendChild(h('div', { class: 'sm', style: 'padding:6px 8px' }, parts.length ? parts.join(' · ') : t('km_unknown')));
-      kmInfo.appendChild(h('button', { type: 'button', class: 'btn sec sm2', id: 'rf-calc', style: 'margin:0 6px 6px', onclick: calcRoad }, RB.icon('route'), t('km_calc')));
-      if (panel.firstChild) { /* il banner nel pannello dipende dai km */ }
-    }
-    function calcRoad() {
-      var d, jobs = [];
-      for (d = 1; d <= ST.days; d++) (function (day) {
-        var u = RBL.dayPlaces(snapshot(), ST.days > 1 ? day : undefined);
-        jobs.push(RB.geo.route(u).then(function (k) { if (k != null) routed[day] = k; }));
-      })(d);
-      Promise.all(jobs).then(function () {
-        if (!Object.keys(routed).length) RB.toast(t('km_calc_fail'), 'err'); else { ST.kmTouched = false; syncKm(); drawPanel(); }
-        drawKm();
-      });
+      kmInfo.appendChild(h('div', { class: 'sm', id: 'rf-kminfo', style: 'padding:6px 8px' }, RBL.runKm(snapshot(), routed) != null ? (ST.days > 1 ? parts.join(' · ') + ' · ' : '') + t('km_auto_help') : t('km_unknown')));
     }
     function drawTabs() {
       RB.clear(tabs); RB.clear(durBox);
@@ -1257,10 +1279,10 @@
         tabs.appendChild(bar);
       }
     }
-    function drawAll() { drawTabs(); drawPanel(); drawKm(); syncKm(); }
+    function drawAll() { drawTabs(); drawPanel(); drawKm(); syncKm(); autoRoad(); }
 
-    var kmInput = RB.input('rf-km', r && r.km != null ? r.km : '', { type: 'number', mode: 'numeric', min: 0 });
-    kmInput.addEventListener('input', function () { ST.kmTouched = true; });
+    var kmInput = RB.input('rf-km', ST.kmBase, { type: 'number' });
+    kmInput.readOnly = true; kmInput.tabIndex = -1;
     var payHold = h('div');
     function drawPay() {
       RB.clear(payHold);
@@ -1273,7 +1295,7 @@
     var fields = h('div', { class: 'list' },
       RB.field(t('f_title'), RB.input('rf-title', r ? r.title : '', { ph: t('f_title_ph'), max: 80 })),
       RB.field(t('f_datetime'), RB.input('rf-dt', r ? (r.run_date ? RB.localInput(r.run_date) : '') : RB.localInput(nextSunday9()), { type: 'datetime-local' })),
-      RB.field(t('distance') + ' (km)', kmInput),
+      RB.field(t('km_total_auto'), kmInput),
       RB.field(t('run_fee') + ' (€)', RB.input('rf-fee', r && r.fee != null ? r.fee : '', { type: 'number', mode: 'decimal', step: '0.01', min: 0, ph: t('run_fee_ph') })),
       payHold);
     drawPay();
