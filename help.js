@@ -90,10 +90,12 @@
     return g;
   }
   RB.helpFaq = FAQ;
+  RB.helpGroups = groups;
 
-  RB.helpSheet = function () {
-    var gs = groups(), cur = gs[0][0], q = '', list = h('div', { id: 'help-list' });
-    var search = h('input', { type: 'search', id: 'help-q', placeholder: t('help_search'), 'aria-label': t('help_search'), autocomplete: 'off',
+  /* q0: domanda scelta dalla ricerca globale, mostrata già aperta */
+  RB.helpSheet = function (q0) {
+    var gs = groups(), cur = gs[0][0], q = q0 ? norm(q0) : '', list = h('div', { id: 'help-list' });
+    var search = h('input', { type: 'search', id: 'help-q', placeholder: t('help_search'), 'aria-label': t('help_search'), autocomplete: 'off', '.value': q0 || '',
       oninput: function () { q = norm(search.value.trim()); draw(); } });
     function item(x) {
       var L = li();
@@ -120,6 +122,7 @@
       gs.length > 1 ? h('div', { class: 'help-tabs', id: 'help-tabs' }, RB.seg(gs.map(function (g) { return { v: g[0], label: g[1] }; }), cur, function (v) { cur = v; draw(); })) : null,
       list);
     draw();
+    if (q0) { var d1 = list.querySelector('details'); if (d1) d1.open = true; }
     return RB.sheet({ title: t('help_title'), content: body, full: true, leftLabel: t('close') });
   };
 })();
