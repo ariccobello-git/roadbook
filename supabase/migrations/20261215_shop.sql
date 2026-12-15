@@ -497,7 +497,7 @@ begin
     ('rc_private.push_extra', $a$if p_kind not in ('lost', 'lost_go', 'lost_eta', 'lost_here', 'lost_off')$a$, $b$if p_kind in ('pay_ok', 'shop_new', 'shop_taken', 'shop_paid') then return rc_private.push_shop(p_kind, p_ref); end if;
   if p_kind not in ('lost', 'lost_go', 'lost_eta', 'lost_here', 'lost_off')$b$),
     /* Run: incaricati degli incassi */
-    ('public.rc_run_save', $a$update rc_runs set signup_until = nullif(p->>'signup_until', '')::timestamptz where id = v_id;$a$, $b$update rc_runs set signup_until = nullif(p->>'signup_until', '')::timestamptz where id = v_id; update rc_runs set collectors = coalesce(array(select mm.id from rc_members mm where mm.active and mm.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(p->'collectors') = 'array' then p->'collectors' else '[]'::jsonb end)) order by mm.last_name, mm.first_name limit 5), '{}'::uuid[]) where id = v_id;$b$),
+    ('public.rc_run_save', $a$update rc_runs set signup_until = nullif(p->>'signup_until', '')::timestamptz where id = v_id;$a$, $b$update rc_runs set signup_until = nullif(p->>'signup_until', '')::timestamptz where id = v_id; update rc_runs set collectors = coalesce(array(select mm.id from rc_members mm where mm.active and mm.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(p->'collectors') = 'array' then p->'collectors' else '[]'::jsonb end)) order by mm.last_name, mm.first_name limit 5), '{}'::uuid[]) where id = v_id and p ? 'collectors';$b$),
     ('public.rc_sync', $a$'signup_until', r.signup_until)$a$, $b$'signup_until', r.signup_until, 'collectors', r.collectors)$b$),
     ('public.rc_sync', $a$|| rc_private.sync_extra(m);$a$, $b$|| rc_private.sync_extra(m) || rc_private.sync_shop(m);$b$)
   ) v(fn, old, new) loop

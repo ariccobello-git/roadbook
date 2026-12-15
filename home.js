@@ -176,15 +176,21 @@
     l.appendChild(RB.row({ lead: RB.icon('moto'), title: t('h_runs_year', year), value: String(done), go: false, id: 'h-done' }));
     var wait = ((RB.S.d && RB.S.d.signups) || []).filter(function (s) { return s.member_id === me.id && s.pending && RB.run(s.run_id); });
     wait.forEach(function (s) { var r = RB.run(s.run_id); l.appendChild(RB.row({ lead: RB.icon('clock'), title: r.title, sub: s.pending === 'join' ? t('req_wait_join') : t('req_wait_cancel'), onclick: function () { RB.openRun(r.id); } })); });
+    l.appendChild(RB.shopRow('h-shop'));
     return card('h-me', t('h_me'), null, l);
   }
   function todoBox() {
     var l = h('div', { class: 'list' }), n = 0;
     if (RB.can('signups_manage')) { var q = RB.pendingReqs().length; if (q) { n++; l.appendChild(RB.row({ lead: RB.icon('soci'), title: t('req_n', q), id: 'h-req', onclick: function () { RB.reqSheet(); } })); } }
-    if (RB.can('payments_manage') && RB.payTodo) {
+    if (RB.payMgr && RB.payMgr() && RB.payTodo) {
       var p = RB.payTodo();
       if (p.claims) { n++; l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('h_claims', p.claims), id: 'h-claims', onclick: function () { go('quote'); } })); }
       if (p.late) { n++; l.appendChild(RB.row({ lead: RB.icon('alert'), title: t('h_late', p.late), id: 'h-late', onclick: function () { go('quote'); } })); }
+    }
+    if (RB.can('shop_manage')) {
+      var sh = RB.shopInfo();
+      if (sh.open) { n++; l.appendChild(RB.row({ lead: RB.icon('store'), title: t('h_shop_open', sh.open), id: 'h-shop-open', onclick: function () { RB.shopOpen('manage'); } })); }
+      if (sh.topay) { n++; l.appendChild(RB.row({ lead: RB.icon('file'), title: t('h_shop_rc', sh.topay), id: 'h-shop-rc', onclick: function () { RB.shopOpen('manage'); } })); }
     }
     if (RB.can('runs_edit')) RB.runs().filter(function (r) { return r.status === 'bozza' && !RBL.isPast(r); }).forEach(function (r) {
       n++; l.appendChild(RB.row({ lead: RB.icon('file'), title: r.title || t('dr_untitled'), sub: t('h_unpublished'), right: RB.chip(t('st_bozza'), 'wa'), onclick: function () { RB.openRun(r.id); } }));

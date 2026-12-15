@@ -192,6 +192,12 @@
   };
   /* link ricevuto: dopo l'accesso si apre direttamente il Run */
   RB.openFromLink = function () {
+    var sh = /^#(shop|quote)$/.exec(location.hash || '');
+    if (sh) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+      if (sh[1] === 'shop') RB.shopOpen(RB.can('shop_manage') ? 'manage' : 'mine'); else { RB.ui.tab = 'quote'; RB.render(); }
+      return;
+    }
     var m = /#(run|lost)=([0-9a-f-]{36})/i.exec(location.hash || '');
     if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }

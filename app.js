@@ -183,6 +183,8 @@
     root.appendChild(RB.secT(t('sos_title')));
     root.appendChild(h('div', { class: 'list', id: 'emg-list' }, emgRow()));
     if (RB.can('emergency_manage')) root.appendChild(h('div', { class: 'list', id: 'sos-manage', style: 'margin-top:10px' }, RB.row({ lead: h('span', { class: 'sos-ic' }, RB.icon('alert')), title: t('sos_manage'), sub: RB.sosCount ? t('sos_open_n', RB.sosCount) : t('sos_manage_sub'), onclick: function () { RB.sosList(); } })));
+    root.appendChild(RB.secT(t('shop_title')));
+    root.appendChild(h('div', { class: 'list', id: 'shop-list' }, RB.shopRow('x-shop')));
     root.appendChild(RB.secT(t('dealer')));
     root.appendChild(h('div', { class: 'list', id: 'dealer-list' }, RB.row({ lead: RB.icon('store'), title: RB.dealerName(), sub: t('dealer_sub'), onclick: function () { RB.dealerSheet(); } }),
       RB.row({ lead: RB.icon('globe'), title: t('site_open', RB.chapterName()), sub: RB.chapterSite().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), id: 'site-row', href: RB.chapterSite() })));
@@ -233,6 +235,7 @@
     meList.insertBefore(RB.row({ lead: RB.icon('qr'), title: t('x2_card'), sub: t('x2_card_d'), id: 'sa-card', onclick: function () { RB.cardSheet(); } }), codeRow);
     root.appendChild(h('div', { class: 'list', id: 'push-list', style: 'margin-top:14px' }, RB.pushRow(), emgRow()));
     root.appendChild(h('div', { class: 'list', id: 'sa-more', style: 'margin-top:14px' },
+      RB.shopRow('sa-shop'),
       RB.can('members_view') ? RB.row({ lead: RB.icon('soci'), title: t('sa_chapter'), sub: t('sa_chapter_d'), id: 'sa-chapter', onclick: chapterSheet }) : null,
       RB.row({ lead: RB.icon('store'), title: RB.dealerName(), sub: t('dealer_sub'), id: 'sa-dealer', onclick: function () { RB.dealerSheet(); } }),
       RB.row({ lead: RB.icon('route'), title: t('x2_stats'), sub: t('x2_stats_d'), onclick: function () { RB.statsSheet(false); } }),
