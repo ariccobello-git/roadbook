@@ -2,7 +2,7 @@ const L = require(require('path').join(__dirname,'..','logic.js'));
 const assert = require('assert'); let n=0; const t=(name,fn)=>{fn(); n++; console.log('ok -',name);};
 const PR=[['admin','Amministratore'],['presidente','Presidente'],['direttore','Direttore'],['vice_direttore','Vice direttore'],['head_road_captain','Head Road Captain'],['road_captain','Road Captain'],['officer','Officer'],['socio','Socio'],['c_seg_ab12','Segreteria'],['c_tes_cd34','Tesoriere']].map(([key,name])=>({key,name}));
 t('ruoli predefiniti', ()=>{
-  const c={'Presidente':'presidente','Direttore':'direttore','Vice Direttore':'vice_direttore','vice-direttore':'vice_direttore','Vicedirettore':'vice_direttore','Head Road Captain':'head_road_captain','HEAD RC':'head_road_captain','Road Captain':'road_captain','Road Capitain':'road_captain','RC':'road_captain','Road Captain (RC)':'road_captain','Officer':'officer','Socio':'socio','':'socio','   ':'socio','Président':'presidente','Directeur':'direttore','Vice Director':'vice_direttore','Amministratore':'admin','member':'socio'};
+  const c={'Presidente':'presidente','Direttore':'direttore','Vice Direttore':'vice_direttore','vice-direttore':'vice_direttore','Vicedirettore':'vice_direttore','Head Road Captain':'head_road_captain','HEAD RC':'head_road_captain','Road Captain':'road_captain','Road Capitain':'road_captain','RC':'road_captain','Road Captain (RC)':'road_captain','Officer':'officer','Socio':'socio','':'socio','   ':'socio','Vice Director':'vice_direttore','Amministratore':'admin','member':'socio'};
   for (const k in c) assert.strictEqual(L.resolveRole(k), c[k], k);
   assert.strictEqual(L.resolveRole(undefined),'socio'); assert.strictEqual(L.resolveRole(null),'socio');
   for (const k of ['boh','vice presidente','presidente onorario','socio fondatore']) assert.strictEqual(L.resolveRole(k), null, k);
@@ -73,7 +73,7 @@ t('navigazione', ()=>{
   const tricky=L.googleNav(['A&B=1','C|D','E#F'])[0]; assert.strictEqual(sp(tricky).get('origin'),'A&B=1'); assert.strictEqual(sp(tricky).get('waypoints'),'C|D');
   assert.strictEqual(L.navTool('none'),'none'); ['apple','both','google',undefined,null,''].forEach(v=>assert.strictEqual(L.navTool(v),'google'));
   assert.strictEqual(L.placeQuery({lat:41.7799579,lng:12.4466032,name:'H-D'},'x'),'41.779958,12.446603'); assert.strictEqual(L.placeQuery({name:'Bar',addr:'Via A 1'},'x'),'Bar, Via A 1'); assert.strictEqual(L.placeQuery(null,' Ostia '),'Ostia'); assert.strictEqual(L.placeQuery(null,''),''); assert.strictEqual(L.placeQuery({lat:'',lng:''},'Roma'),'Roma');
-  const em=new URL(L.mapEmbedUrl(L.HD_STORE,'','fr')); assert.strictEqual(em.origin,'https://maps.google.com'); assert.strictEqual(em.searchParams.get('output'),'embed'); assert.strictEqual(em.searchParams.get('q'),'41.779958,12.446603'); assert.strictEqual(em.searchParams.get('hl'),'fr');
+  const em=new URL(L.mapEmbedUrl(L.HD_STORE,'','en')); assert.strictEqual(em.origin,'https://maps.google.com'); assert.strictEqual(em.searchParams.get('output'),'embed'); assert.strictEqual(em.searchParams.get('q'),'41.779958,12.446603'); assert.strictEqual(em.searchParams.get('hl'),'en');
   assert.strictEqual(new URL(L.mapEmbedUrl(null,'A&B #1')).searchParams.get('q'),'A&B #1'); assert.strictEqual(L.mapEmbedUrl(null,''),null);
   assert.strictEqual(L.HD_STORE.addr,'Via Pontina 583, 00128 Roma'); assert.strictEqual(L.HD_STORE.kind,'hd'); assert(Math.abs(L.HD_STORE.lat-41.78)<0.01&&Math.abs(L.HD_STORE.lng-12.447)<0.01);
 });
@@ -89,7 +89,7 @@ t('intestazioni', ()=>{
   const m=L.mapHeaders(['Cognome','Nome','Cellulare','E-mail','N. Tessera','Moto','Ruolo','Iscritto dal','Data di nascita','Note','Altro']);
   assert.deepStrictEqual(m,{first_name:1,last_name:0,phone:2,email:3,tessera:4,bike:5,title:6,joined_on:7,birth_date:8,notes:9});
   const e=L.mapHeaders(['First name','Surname','Mobile','Email']); assert.deepStrictEqual(e,{first_name:0,last_name:1,phone:2,email:3});
-  const f=L.mapHeaders(['Prénom','Nom','Téléphone']); assert.deepStrictEqual(f,{first_name:0,last_name:1,phone:2});
+  const f=L.mapHeaders(['Prénom','Nom','Courriel']); assert.deepStrictEqual(f,{});
 });
 t('import righe', ()=>{
   const r=L.rowsFromMatrix([[],['Nome','Cognome','Telefono','Email','Ruolo','Data iscrizione','Tessera'],
@@ -450,9 +450,9 @@ t('programma incollato: casi limite', ()=>{
   assert.strictEqual(L.progTime('Km 180'),null);
   /* scadenza iscrizioni non è la data del Run */
   const u=p('Iscrizioni entro il 10/12 ore 20:00\nDomenica 14 dicembre giro'); assert.strictEqual(u.date,'2026-12-14'); assert.strictEqual(u.until,'2026-12-10T20:00');
-  /* intervalli di giorni, inglese e francese */
+  /* intervalli di giorni e date in inglese */
   assert.deepStrictEqual([p('Dal 3 al 5 aprile tour').date,p('Dal 3 al 5 aprile tour').days],['2027-04-03',3]);
-  assert.strictEqual(p('Ride on 20 december').date,'2026-12-20'); assert.strictEqual(p('Sortie le 20 décembre').date,'2026-12-20');
+  assert.strictEqual(p('Ride on 20 december').date,'2026-12-20');
   /* ritrovo dalla riga di partenza se manca, testo pulito, emoji e grassetto WhatsApp */
   const m=p('*Giro*\n🚀 Partenza ore 9 da Piazza del Popolo, Roma'); assert.deepStrictEqual([m.meeting.q,m.time],['Piazza del Popolo, Roma','09:00']);
   assert.strictEqual(p('Giro\n➡️ Ritrovo: ore 8:30').meeting,null,'ritrovo senza luogo resta vuoto');
