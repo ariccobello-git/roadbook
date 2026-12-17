@@ -553,9 +553,17 @@
   function setStatus(r, status) {
     RB.write('rc_run_save', { p: runPayload(r, { status: status }) }).then(function (x) { if (x.ok) RB.sound('ok'); else RB.toast(RB.errMsg(x.error), 'err'); });
   }
+  /* «Incassi affidati a»: soci che confermano i pagamenti di questo Run (al massimo 5) */
+  function collectorsBlock(list, id, redraw) {
+    var names = list.map(RB.mem).filter(Boolean).map(RB.fullName);
+    return h('div', null, RB.row({ lead: RB.icon('quote'), title: t('collectors'), sub: names.length ? names.join(', ') : t('collectors_none'), id: id,
+      onclick: function () { RB.pickMember({ title: t('collectors'), multi: true, list: function () { return RB.members().filter(function (m) { return m.active; }); }, mark: function (m) { return list.indexOf(m.id) >= 0; },
+        onPick: function (m) { var i = list.indexOf(m.id); if (i >= 0) list.splice(i, 1); else if (list.length < 5) list.push(m.id); redraw(); } }); } }),
+      h('p', { class: 'sm', style: 'padding:0 14px 10px' }, t('collectors_help'), names.length ? h('button', { type: 'button', class: 'lnk', id: id + '-x', onclick: function () { list.length = 0; RB.feel('tap'); redraw(); } }, t('collectors_clear')) : null));
+  }
   function runPayload(r, over) {
     var o = { id: r.id, title: r.title, run_date: r.run_date, meeting_point: r.meeting_point || '', destination: r.destination || '', description: r.description || '', km: r.km == null ? '' : String(r.km),
-      difficulty: r.difficulty, route_url: r.route_url || '', stops: r.stops || [], meeting: r.meeting || null, dest: r.dest || null, days: RBL.runDays(r), route_public: !!r.route_public, nav_tool: RBL.navTool(r.nav_tool), status: r.status, fee: r.fee == null ? '' : String(r.fee), causale: r.causale || '', rooms: r.rooms || [], extras: r.extras || [], installments: r.installments || [], max_participants: r.max_participants == null ? '' : String(r.max_participants), starter_id: r.starter_id || '', day_starts: r.day_starts || {}, signup_until: r.signup_until || '' }, k;
+      difficulty: r.difficulty, route_url: r.route_url || '', stops: r.stops || [], meeting: r.meeting || null, dest: r.dest || null, days: RBL.runDays(r), route_public: !!r.route_public, nav_tool: RBL.navTool(r.nav_tool), status: r.status, fee: r.fee == null ? '' : String(r.fee), causale: r.causale || '', rooms: r.rooms || [], extras: r.extras || [], installments: r.installments || [], max_participants: r.max_participants == null ? '' : String(r.max_participants), starter_id: r.starter_id || '', collectors: r.collectors || [], day_starts: r.day_starts || {}, signup_until: r.signup_until || '' }, k;
     for (k in over) o[k] = over[k];
     return o;
   }
@@ -625,10 +633,10 @@
     var last = RB.runs().filter(function (r) { return r.status !== 'annullato'; }).sort(function (a, b) { return new Date(b.run_date) - new Date(a.run_date); })[0];
     var startISO = nextSunday9();
     if (last) { var lh = new Date(last.run_date), d = new Date(startISO); d.setHours(lh.getHours(), lh.getMinutes(), 0, 0); startISO = d.toISOString(); }
-    var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], ends: {}, dest: null, km: '', kmRoad: false, fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '', pub: false, nav: 'google', starter: null, dayStarts: {}, pay: { causale: '', rooms: [], extras: [], inst: [] } };
+    var wz = { title: '', dt: RB.localInput(startISO), days: 1, meeting: null, stops: [], ends: {}, dest: null, km: '', kmRoad: false, fee: '', max: '', until: '', difficulty: 'media', notes: '', url: '', pub: false, nav: 'google', starter: null, collectors: [], dayStarts: {}, pay: { causale: '', rooms: [], extras: [], inst: [] } };
     var STEPS = 7, step = 0, ctl;
     /* ripresa di una bozza salvata sul dispositivo */
-    if (draft && draft.data && draft.data.wz) { wz = Object.assign(wz, draft.data.wz); wz.pay = Object.assign({ causale: '', rooms: [], extras: [], inst: [] }, wz.pay); step = Math.max(0, Math.min(STEPS - 1, +draft.data.step || 0)); }
+    if (draft && draft.data && draft.data.wz) { wz = Object.assign(wz, draft.data.wz); wz.pay = Object.assign({ causale: '', rooms: [], extras: [], inst: [] }, wz.pay); if (!Array.isArray(wz.collectors)) wz.collectors = []; step = Math.max(0, Math.min(STEPS - 1, +draft.data.step || 0)); }
     function hasData() { return !!(String(wz.title).trim() || wz.meeting || wz.dest || wz.stops.length || wz.notes || wz.url || wz.starter || wz.pay.rooms.length || wz.pay.extras.length || wz.pay.inst.length); }
     /* legge i campi di testo del passo corrente senza validare, per non perderli tornando indietro o annullando */
     function syncInputs() {
@@ -721,6 +729,8 @@
       box.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('moto'), title: t('starter'), sub: sm ? RB.fullName(sm) : t('starter_none'), id: 'wz-starter',
         onclick: function () { syncInputs(); RB.pickMember({ title: t('starter'), list: function () { return RB.members().filter(function (m) { return m.active; }); }, mark: function (m) { return m.id === wz.starter; }, onPick: function (m) { wz.starter = m.id; render(); } }); } })));
       box.appendChild(h('p', { class: 'sm', style: 'padding:0 14px 4px' }, t('starter_help'), sm ? h('button', { type: 'button', class: 'lnk', onclick: function () { wz.starter = null; RB.feel('tap'); render(); } }, t('starter_clear')) : null));
+      box.appendChild(RB.secT(t('collectors')));
+      box.appendChild(h('div', { class: 'list' }, collectorsBlock(wz.collectors, 'wz-collectors', function () { syncInputs(); render(); })));
       /* percorso: km calcolati dalle tappe, visibile ai soci, navigatore, link */
       box.appendChild(RB.secT(t('route_title')));
       refreshKm();
@@ -797,6 +807,7 @@
       bits.push(t('diff_' + wz.difficulty));
       var sm = wz.starter ? RB.mem(wz.starter) : null;
       if (sm) bits.push(t('starter') + ': ' + RB.fullName(sm));
+      if (wz.collectors.length) bits.push(t('collectors') + ': ' + wz.collectors.map(RB.mem).filter(Boolean).map(RB.fullName).join(', '));
       var L2 = h('div', { class: 'list', style: 'margin-top:12px' });
       L2.appendChild(sumRow(t('wz_details'), bits.join(' · '), 5, false));
       /* dove si dorme (più giorni) */
@@ -838,7 +849,7 @@
         rooms: wz.pay.rooms.map(function (x) { return { id: x.id, name: String(x.name).trim(), price: String(x.price).replace(',', '.') }; }),
         extras: wz.pay.extras.map(function (x) { return { id: x.id, name: String(x.name).trim(), price: String(x.price).replace(',', '.') }; }),
         installments: wz.pay.inst.map(function (x) { return { due_on: x.due_on, pct: String(x.pct).replace(',', '.') }; }),
-        starter_id: wz.starter || '', signup_until: wz.until ? new Date(wz.until).toISOString() : '', day_starts: dayStarts,
+        starter_id: wz.starter || '', collectors: wz.collectors.slice(), signup_until: wz.until ? new Date(wz.until).toISOString() : '', day_starts: dayStarts,
         stops: out };
     }
     function doSave(status, btn) {
@@ -1047,7 +1058,7 @@
     var seed = opts && opts.seed, auto;
     var r = seed ? seed : id ? RB.run(id) : null;
     if (r && !seed && opts && opts.clone) r = Object.assign({}, r, { id: null, status: 'programmato', run_date: nextSunday9(), km: r.km, formation: [], formation_published: false, title: r.title });
-    var ST = { causale: r ? r.causale || '' : '', rooms: r ? RBL.rooms(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], extras: r ? RBL.extras(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], inst: r && !(opts && opts.clone) ? (r.installments || []).map(function (x) { return { due_on: String(x.due_on).slice(0, 10), pct: String(x.pct) }; }) : [], days: r ? RBL.runDays(r) : 1, day: 1, dismissed: {}, dismissedOver: {}, kmBase: r && r.km != null ? String(r.km) : '', pub: !!(r && r.route_public), starter: r ? r.starter_id || null : null, dayStarts: Object.assign({}, r && r.day_starts) };
+    var ST = { causale: r ? r.causale || '' : '', rooms: r ? RBL.rooms(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], extras: r ? RBL.extras(r).map(function (x) { return { id: x.id, name: x.name, price: String(x.price) }; }) : [], inst: r && !(opts && opts.clone) ? (r.installments || []).map(function (x) { return { due_on: String(x.due_on).slice(0, 10), pct: String(x.pct) }; }) : [], days: r ? RBL.runDays(r) : 1, day: 1, dismissed: {}, dismissedOver: {}, kmBase: r && r.km != null ? String(r.km) : '', pub: !!(r && r.route_public), starter: r ? r.starter_id || null : null, collectors: r && !(opts && opts.clone) ? (r.collectors || []).slice() : [], dayStarts: Object.assign({}, r && r.day_starts) };
     var meeting = r ? (r.meeting || (r.meeting_point ? { name: '', addr: r.meeting_point, kind: 'altro' } : null)) : null;
     var dest = r ? (r.dest || (r.destination ? { name: '', addr: r.destination, kind: 'altro' } : null)) : null;
     var stops = r && r.stops ? r.stops.map(function (s) { return { time: s.time || '', name: s.name || '', addr: s.addr || '', kind: s.kind || 'altro', lat: s.lat, lng: s.lng, day: parseInt(s.day, 10) || 1, end: !!s.end }; }) : [];
@@ -1309,9 +1320,13 @@
       starterHold.appendChild(h('p', { class: 'sm', style: 'padding:0 14px 10px' }, t('starter_help'), sm ? h('button', { type: 'button', class: 'lnk', id: 'rf-starter-x', onclick: function () { ST.starter = null; RB.feel('tap'); drawStarter(); } }, t('starter_clear')) : null));
     }
     drawStarter();
+    var colHold = h('div');
+    function drawCollectors() { RB.clear(colHold); colHold.appendChild(collectorsBlock(ST.collectors, 'rf-collectors', drawCollectors)); }
+    drawCollectors();
     var more = h('div', { class: 'more' }), moreOpen = !!(r && r.id) || !!(opts && opts.clone);
     more.appendChild(h('div', { class: 'list' },
       starterHold,
+      colHold,
       RB.field(t('signup_until'), RB.input('rf-until', r && r.signup_until && !(opts && opts.clone) ? RB.localInput(r.signup_until) : '', { type: 'datetime-local' })),
       RB.field(t('max_places'), RB.input('rf-max', r && r.max_participants != null ? r.max_participants : '', { type: 'number', mode: 'numeric', min: 1, ph: t('no_limit') })),
       RB.field(t('route_link'), RB.input('rf-url', r ? r.route_url : '', { type: 'url', ph: 'https://' }))));
@@ -1352,7 +1367,7 @@
           var e = endStop(d); if (d < ST.days && e && (e.name || e.addr)) out.push(stopOut(e));
         }
         return { id: r ? r.id : null, title: title, run_date: dtv ? new Date(dtv).toISOString() : '', meeting_point: '', destination: '', meeting: meeting, dest: dest, days: ST.days, route_public: ST.pub,
-          description: RB.val('rf-desc'), km: RB.val('rf-km'), difficulty: diff, route_url: url, nav_tool: nav, status: st, max_participants: RB.val('rf-max'), fee: RB.val('rf-fee').replace(',', '.'), causale: ST.causale, rooms: ST.rooms.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), extras: ST.extras.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), installments: ST.inst.map(function (x) { return { due_on: x.due_on, pct: String(x.pct).replace(',', '.') }; }), starter_id: ST.starter || '', signup_until: until ? new Date(until).toISOString() : '', day_starts: (function () { var o = {}, k; for (k in ST.dayStarts) if (+k >= 2 && +k <= ST.days && ST.dayStarts[k]) o[k] = ST.dayStarts[k]; return o; })(), stops: out };
+          description: RB.val('rf-desc'), km: RB.val('rf-km'), difficulty: diff, route_url: url, nav_tool: nav, status: st, max_participants: RB.val('rf-max'), fee: RB.val('rf-fee').replace(',', '.'), causale: ST.causale, rooms: ST.rooms.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), extras: ST.extras.map(function (x) { return { id: x.id, name: x.name.trim(), price: String(x.price).replace(',', '.') }; }), installments: ST.inst.map(function (x) { return { due_on: x.due_on, pct: String(x.pct).replace(',', '.') }; }), starter_id: ST.starter || '', collectors: ST.collectors.slice(), signup_until: until ? new Date(until).toISOString() : '', day_starts: (function () { var o = {}, k; for (k in ST.dayStarts) if (+k >= 2 && +k <= ST.days && ST.dayStarts[k]) o[k] = ST.dayStarts[k]; return o; })(), stops: out };
     }
     function save(st, btn) {
         var title = RB.val('rf-title'), dtv = RB.val('rf-dt');

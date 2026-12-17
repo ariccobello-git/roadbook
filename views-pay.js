@@ -1,27 +1,30 @@
-/* Roadbook · pagamenti: stato per socio, incassi del tesoriere, distinta PDF facoltativa */
+/* Roadbook · pagamenti: stato per socio, incassi del tesoriere e degli incaricati del Run, distinta (PDF o foto) facoltativa */
 (function () {
   'use strict';
   var RB = window.RB, RBL = window.RBL, h = RB.h, t = RB.t;
-  var MAX_PDF = 1400000;
-  RB.S.pay = { payments: [], receipts: [], expenses: [], claims: [], at: 0 };
+  RB.S.pay = { payments: [], receipts: [], expenses: [], claims: [], collect: [], at: 0 };
 
   RB.payLoad = function () {
     if (!RB.S.code) return Promise.resolve(false);
     return RB.rpc('rc_pay_list', { p_code: RB.S.code }).then(function (r) {
       RB.S.pay.at = Date.now();
-      if (r && r.ok) { RB.S.pay = { payments: r.payments || [], receipts: r.receipts || [], expenses: r.expenses || [], claims: r.claims || [], at: Date.now() }; return true; }
+      if (r && r.ok) { RB.S.pay = { payments: r.payments || [], receipts: r.receipts || [], expenses: r.expenses || [], claims: r.claims || [], collect: r.collect || [], at: Date.now() }; return true; }
       return false;
     });
   };
   var loading = false;
-  /* ridisegna solo se si sta guardando Quote o Report e nessuna finestra è aperta */
-  function softRender() { if ((RB.ui.tab === 'quote' || RB.ui.tab === 'report') && !document.querySelector('.sheet.in')) RB.render(); }
+  /* ridisegna solo se si sta guardando Home, Quote o Report e nessuna finestra è aperta */
+  function softRender() { if ((RB.ui.tab === 'home' || RB.ui.tab === 'quote' || RB.ui.tab === 'report') && !document.querySelector('.sheet.in')) RB.render(); }
   RB.paySoftRender = softRender;
   /* aggiorna i pagamenti se i dati sono vecchi di più di 30 secondi */
   RB.payFresh = function () {
     if (loading || !RB.S.code || Date.now() - RB.S.pay.at < 30000) return;
     loading = true; RB.payLoad().then(function (ok) { loading = false; if (ok) softRender(); }, function () { loading = false; });
   };
+  /* chi conferma i pagamenti: il tesoriere su tutti i Run, gli incaricati («Incassi affidati a») solo sui loro */
+  RB.payCan = function (runId) { return RB.can('payments_manage') || (RB.S.pay.collect || []).indexOf(runId) >= 0; };
+  RB.payMgr = function () { return RB.can('payments_manage') || (RB.S.pay.collect || []).length > 0; };
+  function mine(list) { return list.filter(function (x) { return RB.payCan(x.run_id); }); }
   function pays() { return RB.S.pay.payments; }
   function claimsOf(runId, memId) { return (RB.S.pay.claims || []).filter(function (x) { return x.run_id === runId && (!memId || x.member_id === memId); }); }
   /* "dichiarato": distinta PDF caricata oppure "Ho pagato" in attesa di conferma */
@@ -37,27 +40,15 @@
     return RB.chip(t('pay_s_unpaid'), '');
   }
   function chipText(st) { return st.state === 'declared' ? t('pay_s_declared') : st.state === 'partial' ? t('pay_s_partial') : t('pay_s_unpaid'); }
-  function pdfErr(c) { return c === 'pay_e_type' ? t('pay_e_type') : c === 'pay_e_size' ? t('pay_e_size') : t('pay_e_read'); }
   function methodName(mt) { return mt === 'contanti' ? t('m_contanti') : mt === 'abbuono' ? t('m_abbuono') : t('m_bonifico'); }
   function today() { return new Date().toISOString().slice(0, 10); }
-  function runsWithFees() { return ((RB.S.d && RB.S.d.runs) || []).filter(function (r) { return r.status !== 'annullato' && r.status !== 'bozza' && RBL.hasFee(r); }); }
+  function runsWithFees() { return ((RB.S.d && RB.S.d.runs) || []).filter(function (r) { return r.status !== 'annullato' && r.status !== 'bozza' && RBL.hasFee(r) && RB.payCan(r.id); }); }
 
   /* ---------- il socio: stato e distinta ---------- */
-  function readPdf(file) {
-    return new Promise(function (res, rej) {
-      if (!file) return rej('x');
-      if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return rej('pay_e_type');
-      if (file.size > MAX_PDF) return rej('pay_e_size');
-      var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { rej('pay_e_read'); }; fr.readAsDataURL(file);
-    });
-  }
   function openReceipt(runId, memId) {
     return RB.rpc('rc_receipt_get', { p_code: RB.S.code, p_run: runId, p_member: memId || null }).then(function (r) {
       if (!r || !r.ok) { RB.toast(RB.errMsg(r && r.error), 'err'); return; }
-      var bin = atob(r.data), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([u], { type: 'application/pdf' })), a = document.createElement('a');
-      a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = r.name || 'distinta.pdf'; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      RB.openDoc(r.name, r.data);
     });
   }
   /* righe per la scheda Quote del socio: stato + distinta (solo se si paga con bonifico) */
@@ -69,11 +60,11 @@
     var pi = (RB.S.d.settings && RB.S.d.settings.payment_info) || {};
     if ((pi.methods || []).indexOf('bonifico') >= 0 && st.state !== 'paid') {
       var rc = RB.S.pay.receipts.filter(function (x) { return x.run_id === r.id && x.member_id === sg.member_id; })[0];
-      var inp = h('input', { type: 'file', accept: 'application/pdf,.pdf', style: 'display:none', id: 'pay-file-' + r.id, onchange: function (e) {
+      var inp = h('input', { type: 'file', accept: RB.DOC_ACCEPT, style: 'display:none', id: 'pay-file-' + r.id, onchange: function (e) {
         var f = e.target.files && e.target.files[0]; e.target.value = '';
-        readPdf(f).then(function (b64) { return RB.rpc('rc_receipt_save', { p_code: RB.S.code, p_run: r.id, p_name: f.name, p_data: b64 }); }).then(function (x) {
+        RB.readDoc(f).then(function (b64) { return RB.rpc('rc_receipt_save', { p_code: RB.S.code, p_run: r.id, p_name: f.name, p_data: b64 }); }).then(function (x) {
           if (x && x.ok) { RB.toast(t('pay_rc_saved')); RB.payLoad().then(function () { RB.render(); }); } else if (x) RB.toast(RB.errMsg(x.error), 'err');
-        }, function (c) { if (c !== 'x') RB.toast(pdfErr(c), 'err'); });
+        }, function (c) { if (c !== 'x') RB.toast(RB.docErr(c), 'err'); });
       } });
       if (rc) {
         rows.push(RB.row({ lead: RB.icon('file'), title: t('pay_rc_have'), sub: rc.name, onclick: function () { openReceipt(r.id, null); } , right: h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.rpc('rc_receipt_delete', { p_code: RB.S.code, p_run: r.id }).then(function () { RB.payLoad().then(function () { RB.render(); }); }); } }, RB.icon('trash')) }));
@@ -196,7 +187,8 @@
       }
       if (methods.indexOf('contanti') >= 0) {
         box.appendChild(RB.secT(t('m_contanti')));
-        box.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('quote'), title: t('m_contanti'), sub: [pi.cash_contact ? t('cash_to') + ' ' + pi.cash_contact : '', pi.cash_note || ''].filter(Boolean).join(' · ') || t('cash_default'), go: false })));
+        var cols = (r.collectors || []).map(RB.mem).filter(Boolean).map(RB.fullName);
+        box.appendChild(h('div', { class: 'list' }, RB.row({ lead: RB.icon('quote'), title: t('m_contanti'), id: 'pp-cash', sub: [cols.length ? t('cash_to_collectors') + ' ' + cols.join(', ') : pi.cash_contact ? t('cash_to') + ' ' + pi.cash_contact : '', pi.cash_note || ''].filter(Boolean).join(' · ') || t('cash_default'), go: false })));
       }
       if (!methods.length) box.appendChild(h('div', { class: 'list' }, h('div', { class: 'empty', style: 'padding:22px' }, t('pay_info_missing'))));
       /* ho pagato */
@@ -224,7 +216,7 @@
 
   /* ---------- il tesoriere ---------- */
   RB.payAlerts = function () {
-    if (!RB.can('payments_manage')) return [];
+    if (!RB.payMgr()) return [];
     var T = RBL.payTotals(runsWithFees(), RB.S.d.signups || [], pays(), RB.S.pay.receipts, Date.now()), out = [];
     T.runs.forEach(function (o) { if (o.late) out.push({ run: o.run, n: o.late, amount: o.lateAmount }); });
     return out;
@@ -232,13 +224,13 @@
   /* per la Home: «Ho pagato» da confermare e soci in ritardo */
   RB.payTodo = function () {
     var T = RBL.payTotals(runsWithFees(), (RB.S.d && RB.S.d.signups) || [], pays(), RB.S.pay.receipts, Date.now());
-    return { claims: (RB.S.pay.claims || []).length, late: T.late || 0 };
+    return { claims: mine(RB.S.pay.claims || []).length, late: T.late || 0 };
   };
   RB.payBlock = function (root) {
-    if (!RB.can('payments_manage')) return;
+    if (!RB.payMgr()) return;
     var T = RBL.payTotals(runsWithFees(), RB.S.d.signups || [], pays(), RB.S.pay.receipts, Date.now());
     root.appendChild(RB.secT(t('pay_title')));
-    var cl = RB.S.pay.claims || [];
+    var cl = mine(RB.S.pay.claims || []);
     if (cl.length) {
       var cb = h('div', { class: 'list', id: 'pay-claims', style: 'margin-bottom:10px' });
       cl.forEach(function (c) { var m = RB.mem(c.member_id), r = RB.run(c.run_id); if (m && r) cb.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: r.title + ' · ' + methodName(c.method) + ' · ' + RB.fmt.dayShort(c.created_at), value: money(+c.amount), right: RB.chip(t('pc_to_confirm'), 'wa'), onclick: function () { RB.payMember(c.run_id, c.member_id); } })); });
@@ -256,13 +248,13 @@
       [[t('pay_ag1'), ag[0]], [t('pay_ag2'), ag[1]], [t('pay_ag3'), ag[2]]].forEach(function (x, i) { if (x[1].n) al.appendChild(RB.row({ title: x[0], sub: t('pay_members_n', x[1].n), value: money(x[1].amount), go: false, right: RB.chip(String(x[1].n), i === 2 ? 'er' : 'wa') })); });
       root.appendChild(al);
     }
-    var rf = RBL.payRefunds(RB.S.d.runs || [], RB.S.d.signups || [], pays());
+    var rf = RBL.payRefunds((RB.S.d.runs || []).filter(function (r) { return RB.payCan(r.id); }), RB.S.d.signups || [], pays());
     if (rf.length) {
       var rl = h('div', { class: 'list', id: 'pay-refunds', style: 'margin-bottom:10px' });
       rf.forEach(function (x) { var m = RB.mem(x.member_id); if (m) rl.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: t('pay_refund_due', x.run.title), value: money(x.amount), right: RB.chip(t('pay_refund'), 'wa'), onclick: function () { RB.payMember(x.run.id, x.member_id); } })); });
       root.appendChild(RB.secT(t('pay_refunds'))); root.appendChild(rl);
     }
-    root.appendChild(h('div', { class: 'list', style: 'margin-bottom:10px' }, RB.row({ lead: RB.icon('file'), title: t('pay_ledger'), sub: t('pay_ledger_d'), id: 'pay-ledger-open', onclick: function () { RB.payLedger(); } })));
+    if (RB.can('payments_manage')) root.appendChild(h('div', { class: 'list', style: 'margin-bottom:10px' }, RB.row({ lead: RB.icon('file'), title: t('pay_ledger'), sub: t('pay_ledger_d'), id: 'pay-ledger-open', onclick: function () { RB.payLedger(); } })));
     var l = h('div', { class: 'list', id: 'pay-runs' });
     if (!T.runs.length) l.appendChild(h('div', { class: 'empty', style: 'padding:22px' }, t('pay_none')));
     T.runs.forEach(function (o) {
@@ -297,16 +289,16 @@
       [[money(paid), t('pay_k_paid')], [money(due - paid), t('pay_k_left')], [String(all.filter(function (x) { return x.st.late; }).length), t('pay_k_late')]].forEach(function (k) { kp.appendChild(h('div', { class: 'kpi' }, h('b', null, k[0]), h('span', null, k[1]))); });
       box.appendChild(kp);
       var mg = RBL.runMargin(r, RB.S.d.signups || [], pays(), RB.S.pay.expenses, Date.now());
-      box.appendChild(h('div', { class: 'list', style: 'margin-bottom:12px' }, RB.row({ lead: RB.icon('quote'), title: t('pay_exp'), sub: t('pay_margin') + ' ' + money(mg.margin) + ' · ' + t('pay_forecast') + ' ' + money(mg.forecast), value: money(mg.spent), id: 'pay-exp-open', onclick: function () { RB.payExpenses(runId, draw); } })));
+      if (RB.can('payments_manage')) box.appendChild(h('div', { class: 'list', style: 'margin-bottom:12px' }, RB.row({ lead: RB.icon('quote'), title: t('pay_exp'), sub: t('pay_margin') + ' ' + money(mg.margin) + ' · ' + t('pay_forecast') + ' ' + money(mg.forecast), value: money(mg.spent), id: 'pay-exp-open', onclick: function () { RB.payExpenses(runId, draw); } })));
       box.appendChild(RB.seg([{ v: 'all', label: t('pay_f_all') }, { v: 'late', label: t('pay_f_late') }, { v: 'open', label: t('pay_f_open') }, { v: 'paid', label: t('pay_f_paid') }], filter, function (v) { filter = v; draw(); }, 'pay-filter'));
       var l = h('div', { class: 'list', style: 'margin-top:12px' });
       if (!rows.length) l.appendChild(h('div', { class: 'empty', style: 'padding:22px' }, t('pay_none')));
       rows.forEach(function (x) {
-        l.appendChild(RB.row({ lead: RB.av(x.m, 'sm'), title: RB.fullName(x.m), sub: x.st.state === 'paid' ? money(x.st.due) : t('pay_left_of', money(x.st.left), money(x.st.due)) + (hasRc(runId, x.sg.member_id) ? ' · PDF' : ''), right: chipFor(x.st), onclick: function () { RB.payMember(runId, x.sg.member_id, draw); } }));
+        l.appendChild(RB.row({ lead: RB.av(x.m, 'sm'), title: RB.fullName(x.m), sub: x.st.state === 'paid' ? money(x.st.due) : t('pay_left_of', money(x.st.left), money(x.st.due)) + (hasRc(runId, x.sg.member_id) ? ' · ' + t('pay_rc_short') : ''), right: chipFor(x.st), onclick: function () { RB.payMember(runId, x.sg.member_id, draw); } }));
       });
       box.appendChild(l);
       box.appendChild(h('button', { type: 'button', class: 'btn sec', id: 'pay-xls', style: 'margin-top:14px', onclick: function () {
-        var head = [t('last_name'), t('first_name'), t('pay_due'), t('pay_paid'), t('pay_left'), t('pay_status'), 'PDF'];
+        var head = [t('last_name'), t('first_name'), t('pay_due'), t('pay_paid'), t('pay_left'), t('pay_status'), t('pay_rc_short')];
         var data = all.map(function (x) { return [x.m.last_name, x.m.first_name, x.st.due, x.st.paid, x.st.left, x.st.state === 'paid' ? t('pay_s_paid') : x.st.late ? t('pay_late') : chipText(x.st), hasRc(runId, x.sg.member_id) ? 'sì' : '']; });
         RB.xls.exportTable(r.title + ' ' + t('pay_title'), head, data).then(function () { RB.toast(t('exported')); }, function () { RB.toast(t('e_xls'), 'err'); });
       } }, RB.icon('file'), t('pay_export')));

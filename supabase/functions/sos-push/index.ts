@@ -2,8 +2,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
 /* 9076 RoadBook: emergenze (solo a chi le gestisce), prova notifiche, promemoria, partenza e ripartenza dei Run,
-   richieste di iscrizione e «Mi sono perso». I tipi diversi dalle emergenze passano da rc_push_msgs */
-const KINDS = ['test', 'remind', 'start', 'restart', 'req', 'req_done', 'lost', 'lost_go', 'lost_eta', 'lost_here', 'lost_off'];
+   richieste di iscrizione, «Mi sono perso», pagamenti confermati e ordini dello shop.
+   I tipi diversi dalle emergenze passano da rc_push_msgs */
+const KINDS = ['test', 'remind', 'start', 'restart', 'req', 'req_done', 'lost', 'lost_go', 'lost_eta', 'lost_here', 'lost_off', 'pay_ok', 'shop_new', 'shop_taken', 'shop_paid'];
 Deno.serve(async (req: Request) => {
   const key = req.headers.get('x-push-key') || '';
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

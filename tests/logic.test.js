@@ -20,7 +20,7 @@ t('permessi: dipendenze', ()=>{
   assert.deepStrictEqual(L.closePerms(L.PERMS),L.PERMS);
   assert.deepStrictEqual(L.setPerm(['members_view'],'members_edit',true),['members_view','phones_view','personal_view','members_edit']);
   const off=L.setPerm(L.PERMS,'members_view',false); ['members_view','phones_view','personal_view','members_edit','signups_manage','formation_edit','profiles_manage'].forEach(k=>assert(!off.includes(k),k));
-  assert.deepStrictEqual(off,['route_view','formation_draft_view','runs_edit','photos_moderate','settings_edit']);
+  assert.deepStrictEqual(off,['route_view','formation_draft_view','runs_edit','photos_moderate','settings_edit','shop_manage']);
   assert.deepStrictEqual(L.setPerm(['members_view','phones_view'],'phones_view',false),['members_view']);
   assert.deepStrictEqual(L.setPerm(['route_view','runs_edit'],'route_view',false),[]);
   for (let i=0;i<50;i++){ let p=[]; for(let j=0;j<20;j++){ const k=L.PERMS[Math.floor(Math.random()*L.PERMS.length)]; p=L.setPerm(p,k,Math.random()<.6); assert.deepStrictEqual(L.closePerms(p),p); } }
