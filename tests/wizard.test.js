@@ -77,21 +77,22 @@ async function run(devName) {
 
   /* D. Percorso come linea unica: ritrovo con un tocco (H-D Store) */
   await page.click('#rl-start-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('.pp-def .btn', { hasText: 'H-D Store Roma' }).click(); await page.waitForTimeout(500);
+  await page.locator('.sheet:has(.pp)').locator('.pp-def .btn', { hasText: 'H-D Store Roma' }).click(); await page.waitForTimeout(500);
   assert(/H-D Store Roma/.test(await page.locator('#rl-start-1').innerText())); await noOverflow('ritrovo'); ok('D passo 3: ritrovo in un tocco sulla linea');
 
   /* E. Tappe: «Aggiungi tappa» apre subito la ricerca (niente schede vuote); orario e giorno nel foglio della tappa */
   const stopsD1 = () => page.locator('.sheet.in .rl-wrap').first().locator('.rl-stop');
   async function addBar(q) {
     await page.click('#rl-add-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-    await top().locator('#pp-q').fill(q); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
-    await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
-    await top().locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
+    await page.locator('.sheet:has(.pp)').locator('#pp-q').fill(q); await page.locator('.sheet:has(.pp)').locator('.pp-sf button').click(); await page.waitForTimeout(700);
+    await page.locator('.sheet:has(.pp)').locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
+    await page.locator('.sheet:has(.pp)').locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
   }
   async function setTime(i, v) {
     await stopsD1().nth(i).click(); await page.waitForSelector('#rl-time'); await page.waitForTimeout(300);
-    if (i === 0 && v === '10:30') { assert(await top().locator('.seg button:has-text("Giorno 2")').count() === 1, 'E selettore giorno assente'); assert.equal(await top().locator('.seg button.on').innerText(), 'Giorno 1'); }
-    await page.fill('#rl-time', v); await top().locator('.sb.r').click(); await page.waitForSelector('#rl-time', { state: 'detached' }); await page.waitForTimeout(300);
+    const sh = page.locator('.sheet:has(#rl-time)'); /* non '.sheet.in' last(): durante l'animazione prenderebbe il foglio sotto */
+    if (i === 0 && v === '10:30') { assert(await sh.locator('.seg button:has-text("Giorno 2")').count() === 1, 'E selettore giorno assente'); assert.equal(await sh.locator('.seg button.on').innerText(), 'Giorno 1'); }
+    await page.fill('#rl-time', v); await sh.locator('.sb.r').click(); await page.waitForSelector('#rl-time', { state: 'detached' }); await page.waitForTimeout(300);
   }
   assert.equal(await stopsD1().count(), 0); await addBar('bar frascati');
   assert.equal(await stopsD1().count(), 1); assert(/ora\?/.test(await stopsD1().first().innerText()), 'E tappa senza orario');
@@ -116,9 +117,9 @@ async function run(devName) {
   /* dove si dorme: l'arrivo del giorno 1 è il pernottamento; il giorno 2 parte da lì */
   assert(/Arrivo giorno 1/.test(await page.locator('#rl-end-1').innerText()), 'E dove si dorme assente');
   await page.click('#rl-end-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('#pp-q').fill('frascati hotel'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
-  await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
-  await top().locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
+  await page.locator('.sheet:has(.pp)').locator('#pp-q').fill('frascati hotel'); await page.locator('.sheet:has(.pp)').locator('.pp-sf button').click(); await page.waitForTimeout(700);
+  await page.locator('.sheet:has(.pp)').locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
+  await page.locator('.sheet:has(.pp)').locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
   assert(/Bar Centrale/.test(await page.locator('#rl-end-1').innerText()), 'E pernottamento non salvato');
   assert(/Bar Centrale/.test(await page.locator('#rl-start-2').innerText()), 'E il giorno 2 deve partire dal pernottamento');
   await noOverflow('percorso'); ok('E percorso: aggiungi, orario, riordina, elimina con annulla, pernottamento');
