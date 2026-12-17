@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB = window.RB || {};
-  RB.RELEASE = '6.6.0';
+  RB.RELEASE = '6.7.0';
 
   /* ---------- DOM sicuro: i testi sono sempre nodi di testo, mai HTML ---------- */
   function add(el, kids) {
@@ -36,7 +36,8 @@
     var p = {}, k;
     try { p = JSON.parse(localStorage.getItem('rb.pref') || '{}') || {}; } catch (e) { p = {}; }
     for (k in DEF) if (p[k] === undefined) p[k] = DEF[k];
-    if (!p.lang) { var n = (navigator.language || 'it').slice(0, 2); p.lang = (n === 'en' || n === 'fr') ? n : 'it'; }
+    if (!p.lang) p.lang = (navigator.language || 'it').slice(0, 2) === 'en' ? 'en' : 'it';
+    else if (p.lang !== 'en') p.lang = 'it';
     return p;
   })();
   RB.THEMES = ['arancio', 'rosso', 'rosa', 'viola', 'indaco', 'blu', 'verde', 'grafite', 'garage'];
@@ -186,7 +187,7 @@
   };
 
   /* ---------- formati ---------- */
-  var LOC = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR' };
+  var LOC = { it: 'it-IT', en: 'en-GB' };
   RB.loc = function () { return LOC[RB.pref.lang] || 'it-IT'; };
   RB.fmt = {
     day: function (d) { return new Date(d).toLocaleDateString(RB.loc(), { weekday: 'long', day: 'numeric', month: 'long' }); },

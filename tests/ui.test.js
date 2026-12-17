@@ -279,14 +279,16 @@ async function newPage(browser, vp, level, log, errors) {
   await page.click('.tab[data-tab=run]'); await page.waitForTimeout(300); await page.screenshot({ path: SHOTS + '12-run-garage.png' });
   await page.click('.tab[data-tab=altro]'); await page.click('.seg button:has-text("English")'); await page.waitForTimeout(300);
   assert.ok((await page.textContent('.tabs')).includes('Members') && (await page.textContent('.tabs')).includes('Home')); step('lingua inglese');
-  await page.click('.seg button:has-text("Français")'); await page.waitForTimeout(300);
-  assert.ok((await page.textContent('.tabs')).includes('Accueil')); step('lingua francese');
+  assert.deepStrictEqual(await page.locator('.seg:has(button:has-text("English")) button').allTextContents(), ['Italiano', 'English']); step('solo italiano e inglese');
   await page.click('.seg button:has-text("Italiano")'); await page.click('.sw8 button[data-t=arancio]');
+  /* chi aveva scelto il francese riparte in italiano */
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('rb.pref')); p.lang = 'fr'; localStorage.setItem('rb.pref', JSON.stringify(p)); });
 
   /* persistenza sessione */
   await page.reload(); await page.waitForSelector('#code'); assert.ok((await page.textContent('#resume')).includes('Continua come Bianchi Marco')); assert.ok((await page.textContent('#rel')).includes('Release ')); step('la schermata di accesso è sempre la pagina iniziale');
   await page.screenshot({ path: SHOTS + '47-login-ripresa.png' });
   await page.click('#resume'); await page.waitForSelector('.view'); assert.ok(!(await page.locator('#code').count())); step('sessione ricordata: un tocco per continuare');
+  assert.strictEqual(await page.evaluate(() => RB.pref.lang), 'it'); step('lingua francese salvata riportata a italiano');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains('bg'))); 
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });

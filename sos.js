@@ -10,7 +10,7 @@
     var r = RB.row({ lead: RB.icon('phone'), title: title, sub: sub, href: 'tel:' + num, go: false, cls: strong ? 'sos-call strong' : 'sos-call' });
     r.removeAttribute('target'); r.removeAttribute('rel'); return r;
   }
-  function fmtDate(ms) { try { return new Date(ms).toLocaleString(RB.pref.lang === 'en' ? 'en-GB' : RB.pref.lang === 'fr' ? 'fr-FR' : 'it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function fmtDate(ms) { try { return new Date(ms).toLocaleString(RB.loc(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function kindLabel(k) { return t('sosk_' + k); }
 
   /* ---------- posizione e vocale ---------- */

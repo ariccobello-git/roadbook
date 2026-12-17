@@ -62,7 +62,7 @@
   }
 
   function faq(words) {
-    var F = RB.helpFaq, L = Math.max(0, ['it', 'en', 'fr'].indexOf(RB.pref.lang)), out = [];
+    var F = RB.helpFaq, L = RB.pref.lang === 'en' ? 1 : 0, out = [];
     if (!F) return out;
     (RB.helpGroups ? RB.helpGroups() : [['soci']]).forEach(function (g) {
       (F[g[0]] || []).forEach(function (x) { if (hit(words, x[0][L] + ' ' + x[1][L])) out.push({ title: x[0][L], icon: 'help', go: function () { RB.helpSheet(x[0][L]); } }); });

@@ -95,7 +95,7 @@ async function run(devName) {
   await page.keyboard.press('Escape'); await page.waitForTimeout(350);
 
   /* aiuto e domande frequenti */
-  const faqBad = await page.evaluate(() => { const F = window.RB.helpFaq, bad = []; Object.keys(F).forEach(g => F[g].forEach((x, i) => { if (x.length !== 2 || x.some(p => p.length !== 3 || p.some(v => typeof v !== 'string' || v.trim().length < 3))) bad.push(g + i); })); return bad; });
+  const faqBad = await page.evaluate(() => { const F = window.RB.helpFaq, bad = []; Object.keys(F).forEach(g => F[g].forEach((x, i) => { if (x.length !== 2 || x.some(p => p.length !== 2 || p.some(v => typeof v !== 'string' || v.trim().length < 3))) bad.push(g + i); })); return bad; });
   assert.deepEqual(faqBad, [], 'FAQ incomplete');
   await page.click('#x-help-row'); await page.waitForSelector('.sheet.in #help .faq');
   const nSoci = await page.locator('.sheet.in #help .faq').count(); assert(nSoci >= 12, 'FAQ soci ' + nSoci);
