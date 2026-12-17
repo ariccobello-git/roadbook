@@ -543,6 +543,8 @@ html.bg *,html.bg *:before,html.bg *:after{animation-play-state:paused!important
 
 /* 3.6.1 – leggibilità e bersagli di tocco (minimo 44px, tab 12px) */
 .tab{font-size:12px}
+/* 6.7.1: in inglese a 320 px «Weather» e «Members» non entrano a 12px */
+@media (max-width:359px){html[lang=en] .tab{font-size:10px;letter-spacing:-.1px}}
 .sb{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px}
 .btn.sm2{min-height:44px;font-size:16px}
 .who{min-height:44px}
