@@ -29,6 +29,9 @@ async function run(devName) {
     return { ctx, page };
   }
   const SH = '.sheet.in:has(#gs)';
+  /* attesa con nome del passo: in CI si vede subito quale controllo non è arrivato */
+  const until = (page, label, fn, arg) => page.waitForFunction(fn, arg, { timeout: 30000 }).catch(() => assert.fail(label + ': attesa scaduta'));
+  const opened = (page, label, txt) => until(page, label, t => [...document.querySelectorAll('.sheet.in')].some(s => !s.querySelector('#gs') && s.textContent.includes(t)), txt);
   async function search(page, q) {
     if (!await page.locator(SH).count()) { await page.click('#gs-btn'); await page.waitForSelector(SH); }
     await page.fill('#gs-q', q);
@@ -61,14 +64,14 @@ async function run(devName) {
   ok('S3 Run per titolo, ritrovo, accenti');
   /* S4. apertura diretta del Run: la ricerca si chiude */
   await search(page, 'castelli'); await page.click(`${SH} [data-gs=run] .gs-r`);
-  await page.waitForFunction(() => !document.querySelector('.sheet.in #gs'));
-  await page.waitForFunction(() => [...document.querySelectorAll('.sheet.in')].some(s => s.textContent.includes('Giro dei Castelli')));
+  await until(page, 'S4 ricerca chiusa', () => !document.querySelector('.sheet.in #gs'));
+  await opened(page, 'S4 Run aperto', 'Giro dei Castelli');
   await closeAll(page); ok('S4 apre il Run');
   /* S5. soci per cognome o nome, apre la scheda */
   await search(page, 'rossi'); assert.deepEqual(await groupTitles(page, 'soci'), ['Rossi Mario'], 'S5 cognome');
   await search(page, 'mario'); assert.deepEqual(await groupTitles(page, 'soci'), ['Rossi Mario'], 'S5 nome');
   await page.click(`${SH} [data-gs=soci] .gs-r`);
-  await page.waitForFunction(() => [...document.querySelectorAll('.sheet.in')].some(s => !s.querySelector('#gs') && s.textContent.includes('Mario')));
+  await opened(page, 'S5 scheda socio aperta', 'Mario');
   await closeAll(page); ok('S5 soci');
   /* S6. sezioni: porta alla scheda */
   await search(page, 'meteo'); assert((await groupTitles(page, 'sez')).includes('Meteo'), 'S6 sezione Meteo');
@@ -93,7 +96,7 @@ async function run(devName) {
   ok('S9 aggancio Shopping');
   /* S10. Invio apre il primo risultato */
   await search(page, 'castelli'); await page.press('#gs-q', 'Enter');
-  await page.waitForFunction(() => [...document.querySelectorAll('.sheet.in')].some(s => !s.querySelector('#gs') && s.textContent.includes('Giro dei Castelli')));
+  await opened(page, 'S10 Invio apre il Run', 'Giro dei Castelli');
   await closeAll(page); ok('S10 Invio');
   await ctx.close();
 
