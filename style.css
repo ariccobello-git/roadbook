@@ -826,7 +826,8 @@ input,select,textarea{min-height:44px}
 .site-btn{margin-top:0}
 .site-btn span:last-child{margin-left:auto;font-size:18px}
 #chapter>.site-btn{margin-bottom:14px}
-.ch-logo{display:block;max-width:220px;height:auto;margin:0 auto 12px;border-radius:8px}
+/* 6.11.0: logo del Chapter appena percettibile, senza colori: solo toni di grigio a bassa opacità, che si fondono con lo sfondo */
+.ch-logo{display:block;max-width:220px;height:auto;margin:0 auto 12px;border-radius:8px;filter:grayscale(1);opacity:.22}
 /* avvisi: tutta la card si tocca; il pallino dice "non letto" */
 .notice{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;transition:transform .2s var(--sp)}
 .notice:active{transform:scale(.98)}

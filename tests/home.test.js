@@ -105,6 +105,8 @@ async function run(devName) {
   await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0 === 'blu' ? 'verde' : 'blu');
   const w2 = await wm(); assert.equal(w2.bg, w1.bg, 'A3 la filigrana cambia colore col tema');
   await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0); await noOverflow(page, 'filigrana'); ok('A3 logo del Chapter in filigrana appena percettibile, senza colore');
+  const lg = await page.evaluate(() => { const c = getComputedStyle(document.getElementById('h-logo')); return { f: c.filter, op: +c.opacity }; });
+  assert(/grayscale\(1\)/.test(lg.f), 'A3 logo piccolo ancora a colori ' + lg.f); assert(lg.op > 0 && lg.op <= 0.3, 'A3 logo piccolo troppo visibile ' + lg.op); ok('A3 logo piccolo del Chapter appena visibile, senza colori');
 
   /* B. Avvisi: uno non letto, pallino sulla scheda; aprendolo diventa letto e il server lo registra */
   assert.equal(await page.locator('#notices .notice.unread').count(), 1); assert.equal((await page.locator('#home-dot').innerText()).trim(), '1');
