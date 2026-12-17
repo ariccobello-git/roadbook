@@ -846,7 +846,7 @@
     st_annullato: ["Annullato", "Cancelled"], st_concluso: ["Concluso", "Completed"], st_programmato: ["Programmato", "Scheduled"],
     status: ["Stato", "Status"],
     stops: ["Tappe", "Stops"],
-    tab_altro: ["Altro", "More"], tab_dir: ["Direttivo", "Board"], tab_quote: ["Quote", "Fees"], tab_run: ["Run", "Runs"], tab_soci: ["Soci", "Members"],
+    tab_altro: ["Altro", "More"], tab_dir: ["Direttivo", "Board"], tab_quote: ["Quote", "Fees"], tab_run: ["Run", "Runs"], tab_soci: ["Soci", "Members"], tab_membri: ["Membri", "People"],
     tessera: ["N. tessera", "Membership no."],
     th_arancio: ["Arancio", "Orange"], th_rosso: ["Rosso", "Red"], th_rosa: ["Rosa", "Pink"], th_viola: ["Viola", "Purple"],
     th_indaco: ["Indaco", "Indigo"], th_blu: ["Blu", "Blue"], th_verde: ["Verde", "Green"], th_grafite: ["Grafite", "Graphite"], th_garage: ["Garage", "Garage"],
