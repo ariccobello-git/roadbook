@@ -842,3 +842,11 @@ input,select,textarea{min-height:44px}
 .aud-chk.on::after{content:'✓';position:absolute;top:-2px;left:3px;font-size:13px;color:#fff}
 .aud-count{margin-top:6px;font-size:12px;color:var(--acc);font-weight:600}
 .aud-box{margin-top:4px}
+
+/* 6.6.0 – ricerca globale: lente accanto a SOS, sempre visibile */
+.who-r{display:flex;align-items:center;gap:10px;flex:none}
+.who-find{width:52px;height:52px;border-radius:50%;border:1px solid var(--gb);background:var(--gl);color:inherit;display:grid;place-items:center;flex:none;cursor:pointer;padding:0;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.who-find:active{transform:scale(.9)}
+.who-find .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gs-bar{margin-top:4px}
+@media(max-width:360px){.whobar{gap:6px}.who-r{gap:4px}.who-find{width:46px;height:46px}.whobar .who{padding-right:10px;column-gap:6px}.whobar .who-dot{width:36px;height:36px}}

@@ -8,6 +8,8 @@
   /* soci: 4 schede (Run, Meteo, Quote, Altro); Soci e Direttivo stanno in Altro → Il Chapter */
   function visibleTabs() { var simple = RB.simpleView(); return TABS.filter(function (x) { return x[0] === 'report' ? RB.can('reports_view') : ((x[0] !== 'soci' && x[0] !== 'dir') || (RB.can('members_view') && !simple)); }); }
 
+  RB.visibleTabs = visibleTabs;
+
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (RB.S.code) RB.render(); });
 
   RB.logoSrc = function () {
@@ -123,7 +125,7 @@
     if (!RB.S.d) { main.appendChild(h('div', { class: 'empty' }, RB.icon('clock'), h('b', null, t('loading')))); return; }
     if (RB.S.me) main.appendChild(h('div', { class: 'whobar' }, h('button', { type: 'button', class: 'who', id: 'who', 'aria-label': t('profile_in_use'), onclick: function () { if (RB.ui.tab !== 'altro') { RB.ui.tab = 'altro'; RB.feel('tap'); window.scrollTo(0, 0); RB.render(); } } },
       h('span', { class: 'who-dot' }, ((RB.S.me.first_name || '?')[0] + (RB.S.me.last_name || '')[0]).toUpperCase()), h('span', { class: 'who-n' }, RB.fullName(RB.S.me)), h('span', { class: 'who-p' }, RB.titleName(RB.S.me.title))),
-      h('button', { type: 'button', class: 'who-sos', id: 'sos-btn', 'aria-label': t('sos_btn'), title: t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), h('span', null, 'SOS'))));
+      h('div', { class: 'who-r' }, RB.searchBtn(), h('button', { type: 'button', class: 'who-sos', id: 'sos-btn', 'aria-label': t('sos_btn'), title: t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), h('span', null, 'SOS')))));
     if (!RB.S.online) main.appendChild(h('div', { class: 'off-bar' }, t('offline')));
     var sb = RB.sosBanner(); if (sb) main.appendChild(sb);
     var stb = RB.startBlock(); if (stb) main.appendChild(stb);
@@ -242,6 +244,8 @@
     root.appendChild(h('div', { class: 'list', style: 'margin-top:22px' }, RB.row({ title: t('logout'), cls: 'act dng', go: false, onclick: askLogout })));
     root.appendChild(h('p', { class: 'sm', style: 'text-align:center;margin-top:18px' }, '9076 RoadBook · ' + RB.chapterName()));
   }
+  RB.prefSheet = prefSheet;
+  RB.chapterSheet = chapterSheet;
   function prefSheet() {
     var body = h('div', { id: 'prefs' }), ctl;
     function draw() { RB.clear(body); prefBlock(body, function () { draw(); RB.render(); }); }
