@@ -95,16 +95,16 @@ async function run(devName) {
   assert.equal(rf.txt, 'v' + rf.rel); assert.equal(rf.pos, 'fixed'); assert.equal(rf.pe, 'none'); assert(rf.vis, 'A2 release fuori schermo ' + JSON.stringify(rf)); assert(!rf.ov, 'A2 release sovrapposta alla barra schede');
   await page.locator('.tab[data-tab=altro]').click(); await page.waitForTimeout(300); assert(await page.locator('#relfoot').isVisible(), 'A2 release sparita cambiando scheda');
   await page.locator('.tab[data-tab=home]').click(); await page.waitForSelector('#h-notices'); ok('A2 release a piè di pagina su ogni scheda');
-  /* A3 (6.5.0). Sigillo del Chapter in filigrana: dietro i contenuti, non cliccabile, tenue, nel colore del tema e senza scroll orizzontale */
+  /* A3 (6.5.0, 6.11.0). Sigillo del Chapter in filigrana: dietro i contenuti, non cliccabile, appena percettibile, senza colore proprio (colore del testo, uguale in ogni tema) e senza scroll orizzontale */
   const wm = async () => page.evaluate(async () => { const e = document.getElementById('wm'), c = getComputedStyle(e), r = e.getBoundingClientRect(), cx = Math.min(innerWidth - 5, r.left + r.width / 2), cy = Math.min(innerHeight - 5, r.top + r.height / 2);
-    return { pos: c.position, pe: c.pointerEvents, z: c.zIndex, op: +c.opacity, bg: c.backgroundColor, mask: (c.maskImage || c.webkitMaskImage || c.getPropertyValue('-webkit-mask-image') || ''), hidden: e.getAttribute('aria-hidden'), hit: document.elementFromPoint(cx, cy) === e, img: (await fetch('rc-watermark.png')).status }; });
+    return { pos: c.position, pe: c.pointerEvents, z: c.zIndex, op: +c.opacity, bg: c.backgroundColor, tx: getComputedStyle(document.body).color, blend: c.mixBlendMode, mask: (c.maskImage || c.webkitMaskImage || c.getPropertyValue('-webkit-mask-image') || ''), hidden: e.getAttribute('aria-hidden'), hit: document.elementFromPoint(cx, cy) === e, img: (await fetch('rc-watermark.png')).status }; });
   const w1 = await wm();
   assert.equal(w1.pos, 'fixed'); assert.equal(w1.pe, 'none'); assert.equal(w1.z, '-1'); assert.equal(w1.hidden, 'true'); assert(!w1.hit, 'A3 filigrana sopra i contenuti');
-  assert(/rc-watermark\.png/.test(w1.mask), 'A3 maschera mancante ' + w1.mask); assert.equal(w1.img, 200); assert(w1.op > 0 && w1.op <= 0.2, 'A3 opacità ' + w1.op);
+  assert(/rc-watermark\.png/.test(w1.mask), 'A3 maschera mancante ' + w1.mask); assert.equal(w1.img, 200); assert(w1.op > 0 && w1.op <= 0.06, 'A3 opacità ' + w1.op); assert.equal(w1.bg, w1.tx, 'A3 la filigrana ha un colore proprio'); assert.equal(w1.blend, 'normal');
   const th0 = await page.evaluate(() => document.documentElement.getAttribute('data-th'));
   await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0 === 'blu' ? 'verde' : 'blu');
-  const w2 = await wm(); assert.notEqual(w2.bg, w1.bg, 'A3 la filigrana non segue il colore del tema');
-  await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0); await noOverflow(page, 'filigrana'); ok('A3 logo del Chapter in filigrana nel colore del tema');
+  const w2 = await wm(); assert.equal(w2.bg, w1.bg, 'A3 la filigrana cambia colore col tema');
+  await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0); await noOverflow(page, 'filigrana'); ok('A3 logo del Chapter in filigrana appena percettibile, senza colore');
 
   /* B. Avvisi: uno non letto, pallino sulla scheda; aprendolo diventa letto e il server lo registra */
   assert.equal(await page.locator('#notices .notice.unread').count(), 1); assert.equal((await page.locator('#home-dot').innerText()).trim(), '1');
