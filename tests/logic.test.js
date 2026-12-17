@@ -116,6 +116,22 @@ t('tessera HOG e liberatoria', ()=>{
   assert.strictEqual(o.rows.length,1); assert.strictEqual(o.rows[0].hog_until,'2027-01-31'); assert.strictEqual(o.rows[0].release_year,'2026'); assert.strictEqual(o.invalid[0].reason,'data_non_valida');
   assert.strictEqual(L.resolveRole('Segretaria'),'segretario');
 });
+t('stato Prospect/Effettivo', ()=>{
+  assert.strictEqual(L.parseStatus('Prospect'),'prospect'); assert.strictEqual(L.parseStatus(' EFFETTIVO '),'effettivo'); assert.strictEqual(L.parseStatus('Full member'),'effettivo');
+  assert.strictEqual(L.parseStatus(''),''); assert.strictEqual(L.parseStatus(null),''); assert.strictEqual(L.parseStatus('boh'),null);
+  const D={only_full:true}, R={only_full:false};
+  assert.strictEqual(L.statusErr(R,'prospect','','','2026-12-17'),''); assert.strictEqual(L.statusErr(D,'prospect','','','2026-12-17'),'solo_effettivi');
+  assert.strictEqual(L.statusErr(D,'effettivo','','','2026-12-17'),''); assert.strictEqual(L.statusErr(D,'effettivo','2026-12-18','','2026-12-17'),'data_effettivo_futura');
+  assert.strictEqual(L.statusErr(R,'effettivo','2026-12-17','','2026-12-17'),''); assert.strictEqual(L.statusErr(R,'effettivo','2020-01-01','2021-01-01','2026-12-17'),'data_effettivo_prima');
+  assert.strictEqual(L.statusErr(R,'x','','','2026-12-17'),'dati_non_validi'); assert.strictEqual(L.statusErr(null,'prospect','','','2026-12-17'),'');
+  const o=L.rowsFromMatrix([['Nome','Cognome','Stato','Effettivo dal'],['Anna','Rossi','Prospect',''],['Bea','Neri','','01/03/2025'],['Cia','Bi','boh',''],['Dan','Vi','prospect','01/03/2025'],['Eva','Lu','',''],['Fra','Zu','Effettivo','31/02/2025']],[]);
+  assert.deepStrictEqual(o.rows.map(r=>[r.status,r.effective_on]),[['prospect',''],['effettivo','2025-03-01'],['','']]);
+  assert.deepStrictEqual(o.invalid.map(x=>x.reason),['stato_sconosciuto','stato_data','data_non_valida']);
+  assert.strictEqual(L.presetChanged({builtin:true,perms:['b','a'],in_direttivo:false,only_full:true,preset:{perms:['a','b'],in_direttivo:false,only_full:true}}),false);
+  assert.strictEqual(L.presetChanged({builtin:true,perms:['a'],preset:{perms:['a','b']}}),true);
+  assert.strictEqual(L.presetChanged({builtin:true,perms:['a'],only_full:true,preset:{perms:['a']}}),true);
+  assert.strictEqual(L.presetChanged({builtin:false,perms:['a'],preset:null}),false);
+});
 t('conteggi', ()=>{ const c=L.counts([{status:'si',passengers:1,checked_in:true},{status:'si',passengers:0},{status:'forse'},{status:'no'}]); assert.deepStrictEqual(c,{si:2,no:1,riders:2,pass:1,total:3,checked:1}); assert.strictEqual(L.counts().total,0); });
 t('formazione', ()=>{
   const P=(id,title,j)=>({id,title,joined_on:j});
