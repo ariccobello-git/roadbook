@@ -214,8 +214,8 @@ begin
   v_perms := rc_private.close_perms(v_perms);
   if not (v_perms <@ rc_private.perms(m.title)) then return rc_private.err('forbidden'); end if;
   v_dir := coalesce((p->>'in_direttivo')::boolean, false);
-  -- il Direttivo è composto solo da Effettivi
-  v_only := coalesce((p->>'only_full')::boolean, false) or v_dir;
+  -- il Direttivo è composto solo da Effettivi; se il client non manda il campo (versione in cache) resta quello salvato
+  v_only := case when p ? 'only_full' then coalesce((p->>'only_full')::boolean, false) else coalesce(old.only_full, false) end or v_dir;
   if v_key is null then
     if (select count(*) from rc_profiles where not builtin) >= 30 then return rc_private.err('limite_profili'); end if;
     base := 'c_' || left(trim(both '_' from regexp_replace(lower(v_name), '[^a-z0-9]+', '_', 'g')), 24);
