@@ -1,4 +1,4 @@
-// 6.10.0: Prospect ed Effettivi (stato, data del passaggio, cariche «Solo Effettivi») e profili con preset.
+// 6.12.0: Prospect ed Effettivi (stato, data del passaggio, cariche «Solo Effettivi») e profili con preset.
 // Uso: node members.test.js [nomeDispositivo|all]   Variabili: BASE (default locale), ENGINE=native usa il motore vero del dispositivo (CI)
 const pw = require(process.env.PW || 'playwright');
 const assert = require('assert');

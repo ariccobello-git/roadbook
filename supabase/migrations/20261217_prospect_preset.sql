@@ -1,4 +1,4 @@
--- 9076 RoadBook 6.10.0 · Prospect ed Effettivi, profili con preset
+-- 9076 RoadBook 6.12.0 · Prospect ed Effettivi, profili con preset
 -- 1) Socio: stato 'prospect' (predefinito alla prima iscrizione) o 'effettivo', con la data del passaggio (effective_on).
 --    I soci già presenti diventano Effettivi, con la data da compilare.
 -- 2) Profilo: «Solo Effettivi» (only_full). Acceso nel preset per Direttivo, Head Road Captain e Safety.
