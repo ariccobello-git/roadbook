@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB = window.RB || {};
-  RB.RELEASE = '6.8.0';
+  RB.RELEASE = '6.9.0';
 
   /* ---------- DOM sicuro: i testi sono sempre nodi di testo, mai HTML ---------- */
   function add(el, kids) {
@@ -78,14 +78,17 @@
   RB.feel = function (kind) { RB.sound(kind); RB.haptic(kind === 'err' ? 30 : 8); };
 
   /* ---------- toast ---------- */
-  RB.toast = function (msg, kind) {
+  /* act: { label, fn } aggiunge un pulsante (es. «Annulla» dopo un'eliminazione) e tiene l'avviso più a lungo */
+  RB.toast = function (msg, kind, act) {
     var host = document.getElementById('toasts');
     if (!host) return;
-    var el = h('div', { class: 'toast ' + (kind || ''), role: 'status' }, msg);
+    var el = h('div', { class: 'toast ' + (kind || '') + (act ? ' act' : ''), role: 'status' }, msg);
+    function hide() { el.classList.remove('in'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300); }
+    if (act) el.appendChild(h('button', { type: 'button', class: 'toast-b', onclick: function () { RB.feel('tap'); hide(); act.fn(); } }, act.label));
     host.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('in'); });
     RB.feel(kind === 'err' ? 'err' : 'ok');
-    setTimeout(function () { el.classList.remove('in'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300); }, kind === 'err' ? 4200 : 2200);
+    setTimeout(hide, act ? 6000 : kind === 'err' ? 4200 : 2200);
   };
 
   /* ---------- sheet (finestre a scorrimento dal basso; modali su PC) ---------- */
