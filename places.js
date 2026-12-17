@@ -358,4 +358,99 @@
     holder.redraw = draw;
     return holder;
   };
+
+  /* ---------- percorso di un giorno come una linea unica (6.9.0): partenza, tappe numerate, aggiungi, arrivo ----------
+     o.all(): elenco (modificabile) di tutte le tappe del Run; qui si usano solo quelle ordinarie del giorno o.day, nell'ordine dell'elenco.
+     o.start / o.end: { label, get, set (assente = riga fissa), kinds, withFungo, need, time }. o.mode: { reorder } condiviso con chi ridisegna.
+     Ogni modifica chiama o.changed(); chi usa il componente ridisegna. */
+  function rlDot(cls, txt) { return h('span', { class: 'rl-dot ' + cls, 'aria-hidden': 'true' }, txt || ''); }
+  function hm(s) { return String(s || '').slice(0, 5); }
+  RB.routeLine = function (o) {
+    var day = o.day || 1, mode = o.mode || {}, wrap = h('div', { class: 'rl-wrap' });
+    function mine() { return o.all().filter(function (s) { return !s.end && (parseInt(s.day, 10) || 1) === day; }); }
+    function sub(p) { var k = p.kind && p.kind !== 'altro' ? RB.kindLabel(p.kind) : ''; return [k, p.name && p.addr ? p.addr : ''].filter(Boolean).join(' · '); }
+    /* orari fuori ordine: una tappa con orario prima di quello di una tappa precedente */
+    function warns(list) { var max = '', w = []; list.forEach(function (s) { var tm = hm(s.time); w.push(!!(tm && max && tm < max)); if (tm && tm > max) max = tm; }); return w; }
+    function pick(title, part, cur) {
+      RB.placePicker({ title: title, kinds: part.kinds, withFungo: part.withFungo, value: cur, onpick: function (np) { part.set(np); (part.changed || o.changed)(); } });
+    }
+    function edge(part, cls, id) {
+      var p = part.get(), fixed = !part.set || mode.reorder;
+      var r = RB.row({ id: id, lead: rlDot(cls, ''), title: p ? RB.placeLabel(p) : part.label, sub: p ? part.label + (sub(p) ? ' · ' + sub(p) : '') : t('pp_choose'),
+        value: part.time ? h('span', { class: 'rl-tm' }, part.time) : (p && !L.hasCoords(p) ? '⚠︎' : ''), go: !fixed,
+        cls: 'rl-r rl-edge' + (p ? '' : ' rl-empty') + (part.need ? ' need' : '') + (mode.reorder ? ' rl-fix' : ''),
+        onclick: fixed ? null : function () { pick(part.label, part, p); } });
+      return r;
+    }
+    function move(s, dir) {
+      var all = o.all(), list = mine(), i = list.indexOf(s), other = list[i + dir];
+      if (!other) return;
+      var a = all.indexOf(s), b = all.indexOf(other);
+      all[a] = other; all[b] = s;
+      RB.feel('tap'); mode.moved = s; o.changed();
+    }
+    function remove(s) {
+      var all = o.all(), at = all.indexOf(s), label = RB.placeLabel(s) || t('wz_stop_n', mine().indexOf(s) + 1);
+      if (at < 0) return;
+      all.splice(at, 1); o.changed();
+      RB.toast(t('rl_deleted', label), '', { label: t('rl_undo'), fn: function () { var a = o.all(); if (a.indexOf(s) < 0) { a.splice(Math.min(at, a.length), 0, s); o.changed(); } } });
+    }
+    function stopSheet(s) {
+      var box = h('div', { class: 'rl-sheet' }), ctl, n = mine().indexOf(s) + 1;
+      function draw() {
+        RB.clear(box);
+        var l = h('div', { class: 'list' });
+        l.appendChild(RB.row({ id: 'rl-place', lead: RB.icon('pin'), title: t('rl_place'), sub: (RB.placeLabel(s) || t('pp_choose')) + (sub(s) ? ' · ' + sub(s) : ''),
+          onclick: function () { RB.placePicker({ title: t('wz_stop_n', n), kinds: L.PLACE_KINDS, value: s.name || s.addr ? s : null, onpick: function (p) { s.name = p.name; s.addr = p.addr; s.kind = p.kind; s.lat = p.lat; s.lng = p.lng; draw(); o.changed(); } }); } }));
+        l.appendChild(RB.field(t('stop_time'), h('input', { type: 'time', id: 'rl-time', '.value': hm(s.time), oninput: function (e) { s.time = e.target.value; } })));
+        box.appendChild(l);
+        if (o.days > 1) {
+          box.appendChild(RB.secT(t('rl_day')));
+          var opts = [], d; for (d = 1; d <= o.days; d++) opts.push({ v: String(d), label: t('day_n', d) });
+          box.appendChild(RB.seg(opts, String(s.day || 1), function (v) {
+            /* cambiando giorno la tappa va in fondo a quel giorno */
+            var all = o.all(), at = all.indexOf(s); if (at >= 0) { all.splice(at, 1); all.push(s); }
+            s.day = +v;
+          }));
+        }
+        box.appendChild(h('button', { type: 'button', class: 'btn', id: 'rl-del', style: 'margin-top:18px;color:var(--er)', onclick: function () { ctl.close(true); remove(s); } }, RB.icon('trash'), t('rl_delete')));
+      }
+      draw();
+      ctl = RB.sheet({ title: t('wz_stop_n', n), content: box, cls: 'rl-sh', right: { label: t('done'), fn: function () { ctl.close(); } }, onclose: function () { o.changed(); } });
+    }
+    function draw() {
+      RB.clear(wrap);
+      var list = mine(), w = warns(list), any = w.some(Boolean);
+      if (list.length < 2) mode.reorder = false;
+      var right = list.length > 1 ? h('button', { type: 'button', class: 'lnk rl-ord', id: 'rl-ord-' + day, 'aria-pressed': mode.reorder ? 'true' : 'false', onclick: function () { RB.feel('tap'); mode.reorder = !mode.reorder; mode.moved = null; draw(); } }, mode.reorder ? t('done') : t('rl_reorder')) : null;
+      wrap.appendChild(RB.secT(o.title || t('stops'), right));
+      var card = h('div', { class: 'list rl' + (mode.reorder ? ' rl-on' : '') });
+      card.appendChild(edge(o.start, 'st', 'rl-start-' + day));
+      list.forEach(function (s, i) {
+        var tm = hm(s.time), first = i === 0, last = i === list.length - 1;
+        var r = mode.reorder
+          ? RB.row({ lead: rlDot('n', String(i + 1)), title: RB.placeLabel(s) || t('pp_choose'), sub: tm || t('rl_no_time'), cls: 'rl-r rl-stop' + (mode.moved === s ? ' rl-moved' : ''),
+            right: h('span', { class: 'rl-mv' },
+              h('button', { type: 'button', class: 'ib', 'aria-label': t('move_up') + ': ' + (RB.placeLabel(s) || i + 1), disabled: first, onclick: function () { move(s, -1); } }, RB.icon('up')),
+              h('button', { type: 'button', class: 'ib', 'aria-label': t('move_down') + ': ' + (RB.placeLabel(s) || i + 1), disabled: last, onclick: function () { move(s, 1); } }, RB.icon('down'))) })
+          : RB.row({ lead: rlDot('n', String(i + 1)), title: RB.placeLabel(s) || t('pp_choose'), sub: sub(s), cls: 'rl-r rl-stop' + (w[i] ? ' rl-warn' : ''),
+            value: h('span', { class: 'rl-tm' + (tm ? '' : ' x') }, tm ? (w[i] ? '⚠︎ ' + tm : tm) : t('rl_no_time')), onclick: function () { RB.feel('tap'); stopSheet(s); } });
+        card.appendChild(r);
+      });
+      if (!mode.reorder) card.appendChild(RB.row({ id: 'rl-add-' + day, lead: rlDot('add', '+'), title: t('wz_add_stop'), cls: 'rl-r rl-add', go: false, onclick: function () {
+        if (o.all().length >= (o.max || 40)) { RB.toast(t('rl_max'), 'err'); return; }
+        RB.placePicker({ title: t('wz_stop_n', list.length + 1), kinds: L.PLACE_KINDS, onpick: function (p) {
+          o.all().push({ time: '', name: p.name, addr: p.addr, kind: p.kind || 'altro', lat: p.lat, lng: p.lng, day: day, end: false });
+          o.changed();
+        } });
+      } }));
+      card.appendChild(edge(o.end, 'en', 'rl-end-' + day));
+      wrap.appendChild(card);
+      if (mode.reorder) wrap.appendChild(h('p', { class: 'sm rl-hint' }, t('rl_fixed')));
+      else if (any) wrap.appendChild(h('p', { class: 'sm rl-hint rl-whint' }, t('rl_order_warn')));
+    }
+    draw();
+    wrap.redraw = draw;
+    return wrap;
+  };
 })();

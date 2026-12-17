@@ -66,7 +66,7 @@ async function run(devName) {
   /* A. Nuovo Run: tasto Incolla programma, Salva bozza in alto, Pubblica in fondo */
   await page.evaluate(() => RB.runForm(null, {})); await page.waitForSelector('#rf-paste');
   assert.equal((await form().locator('.sb.r').innerText()).trim(), 'Salva bozza'); assert(await page.locator('#rf-publish').count() === 1);
-  assert.equal(await page.locator('.field.need, .list.need').count(), 0, 'A1 evidenziato prima di incollare'); await noOverflow('modulo'); ok('A1 nuovo Run: incolla, bozza, pubblica');
+  assert.equal(await page.locator('.field.need, .list.need, .rl-r.need').count(), 0, 'A1 evidenziato prima di incollare'); await noOverflow('modulo'); ok('A1 nuovo Run: incolla, bozza, pubblica');
 
   /* B. Programma vuoto e senza dati riconosciuti: nessuna modifica */
   await page.click('#rf-paste'); await page.waitForSelector('#pg-text'); await noOverflow('incolla');
@@ -84,7 +84,7 @@ async function run(devName) {
   assert(/Data: 10 gennaio 2027/.test(await page.inputValue('#pg-text'))); ok('C2 file Excel letto con date e orari');
   await page.fill('#pg-text', TEXT); await page.click('#pg-go');
   await page.waitForFunction(() => !document.getElementById('pg-text'), null, { timeout: 4000 });
-  await page.waitForFunction(() => document.querySelectorAll('.sheet.in .stopc').length === 2, null, { timeout: 9000 });
+  await page.waitForFunction(() => document.querySelectorAll('.sheet.in .rl-stop').length === 2, null, { timeout: 9000 });
   await page.waitForTimeout(1500);
   assert.equal(await page.inputValue('#rf-title'), 'RUN DEL 15 DICEMBRE 2030 – Lago di Bracciano'); assert.equal(await page.inputValue('#rf-dt'), '2030-12-15T09:00');
   assert.equal(await page.inputValue('#rf-km'), '180'); assert.equal(await page.inputValue('#rf-fee'), '25'); assert.equal(await page.inputValue('#rf-max'), '30');
@@ -94,7 +94,7 @@ async function run(devName) {
   const need = await page.locator('#rf-need').innerText();
   assert(/Consigliato: destinazione/.test(need) && /Da verificare/.test(need) && /Bar Sport/.test(need) && /non trovato sulla mappa/.test(need), 'C3 riquadro ' + need);
   assert(!/Da completare/.test(need), 'C3 nulla da completare: ' + need);
-  assert.equal(await page.locator('.list.need').count(), 1, 'C3 destinazione evidenziata'); await noOverflow('compilato'); ok('C3 programma riconosciuto, luoghi cercati, mancanti evidenziati');
+  assert.equal(await page.locator('.sheet.in .rl-r.need').count(), 1, 'C3 destinazione evidenziata'); assert.equal(await page.locator('#rl-end-1.need').count(), 1); await noOverflow('compilato'); ok('C3 programma riconosciuto, luoghi cercati, mancanti evidenziati');
 
   /* D. Togliere il titolo: evidenziato; Pubblica non salva */
   await page.fill('#rf-title', ''); await page.waitForTimeout(100);
@@ -131,7 +131,7 @@ async function run(devName) {
   await page.evaluate(id => RB.openRun(id), ID(70)); await page.waitForSelector('.sheet.in #run-draft');
   assert(/Da completare: ritrovo/.test(await page.locator('.sheet.in #run-draft').last().innerText()));
   await page.locator('.sheet.in #run-publish').last().click(); await page.waitForSelector('#rf-title');
-  assert.equal((await form().locator('.sb.r').innerText()).trim(), 'Salva bozza'); assert(await page.locator('.list.need').count() >= 1, 'G1 ritrovo non evidenziato');
+  assert.equal((await form().locator('.sb.r').innerText()).trim(), 'Salva bozza'); assert(await page.locator('#rl-start-1.need').count() === 1, 'G1 ritrovo non evidenziato');
   ok('G1 bozza incompleta: Pubblica porta al modulo con i mancanti evidenziati');
   await form().locator('.sb.l').click(); await page.waitForFunction(() => !document.getElementById('rf-title'));
   await page.evaluate(id => RB.runForm(id), st.runs[0].id); await page.waitForSelector('#rf-title');

@@ -54,7 +54,7 @@ async function run(devName) {
   }
   const prog = () => page.locator('.wiz-prog span').innerText();
   async function next() { const p = await prog(); await page.click('#wz-next'); await page.waitForFunction(x => { const e = document.querySelector('.wiz-prog span'); return e && e.textContent !== x; }, p, { timeout: 8000 }); }
-  async function toSummary() { let guard = 0; while ((await prog()) !== 'Passo 7 di 7' && guard++ < 8) await next(); await page.waitForSelector('#wz-publish'); }
+  async function toSummary() { let guard = 0; while ((await prog()) !== 'Passo 5 di 5' && guard++ < 8) await next(); await page.waitForSelector('#wz-publish'); }
 
   /* A. Il menu Nuovo Run offre la procedura guidata */
   await page.click('button[aria-label="Nuovo Run"]'); await page.waitForSelector('.sheet.in .row.act');
@@ -65,49 +65,67 @@ async function run(devName) {
 
   /* B. Avvio guidata: passo 1 titolo, barra di avanzamento */
   await page.click('.sheet.in .row.act:has-text("Procedura guidata")'); await page.waitForSelector('#wz-title');
-  assert.equal(await prog(), 'Passo 1 di 7'); assert.equal(await page.locator('#wz-next').count(), 1); assert.equal(await page.locator('#wz-back').innerText(), 'Annulla');
+  assert.equal(await prog(), 'Passo 1 di 5'); assert.equal(await page.locator('#wz-next').count(), 1); assert.equal(await page.locator('#wz-back').innerText(), 'Annulla');
   await page.click('#wz-next'); await page.waitForTimeout(200); assert(await page.locator('#wz-title').isVisible(), 'B avanti senza titolo'); // bloccato
   await page.fill('#wz-title', 'Giro dei Castelli'); await noOverflow('titolo'); await page.click('#wz-next'); await page.waitForSelector('#wz-dt');
-  assert.equal(await prog(), 'Passo 2 di 7'); ok('B passo 1: titolo obbligatorio, barra');
+  assert.equal(await prog(), 'Passo 2 di 5'); ok('B passo 1: titolo obbligatorio, barra');
 
   /* C. Data e giorni */
   await page.click('.sheet:has(#wz-dt) .ib[aria-label="+"]'); await page.waitForFunction(() => document.getElementById('wz-days').textContent === '2');
-  await noOverflow('data'); await page.click('#wz-next'); await page.waitForSelector('.sheet.in .row'); assert.equal(await top().locator('.stt').innerText(), 'Dove ci si ritrova?'); ok('C passo 2: data e giorni');
+  await noOverflow('data'); await page.click('#wz-next'); await page.waitForSelector('.rl-wrap'); assert.equal(await top().locator('.stt').innerText(), 'Il percorso');
+  assert.equal(await page.locator('.sheet.in .rl-wrap').count(), 2, 'C un blocco del percorso per giorno'); ok('C passo 2: data e giorni');
 
-  /* D. Ritrovo con un tocco (H-D Store) */
-  await page.click('.sheet.in .row:has-text("Ritrovo")'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('.pp-def .btn', { hasText: 'H-D Store Roma' }).click(); await page.waitForTimeout(500);
-  assert(/H-D Store Roma/.test(await top().innerText())); await noOverflow('ritrovo'); await page.click('#wz-next'); await page.waitForSelector('#wz-addstop'); ok('D passo 3: ritrovo in un tocco');
+  /* D. Percorso come linea unica: ritrovo con un tocco (H-D Store) */
+  await page.click('#rl-start-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
+  await page.locator('.sheet:has(.pp)').locator('.pp-def .btn', { hasText: 'H-D Store Roma' }).click(); await page.waitForTimeout(500);
+  assert(/H-D Store Roma/.test(await page.locator('#rl-start-1').innerText())); await noOverflow('ritrovo'); ok('D passo 3: ritrovo in un tocco sulla linea');
 
-  /* E. Tappe: aggiungo una tappa, con selettore giorno (2 giorni), cerco l'indirizzo */
-  assert.equal(await page.locator('.stopc').count(), 0); await page.click('#wz-addstop'); await page.waitForSelector('.stopc');
-  assert(await page.locator('.stopc .seg button:has-text("Giorno 2")').count() >= 1, 'E selettore giorno assente');
-  assert.equal(await page.locator('.stopc .seg button.on').innerText(), 'Giorno 1', 'E la prima tappa deve partire dal giorno 1');
-  await page.locator('.stopc input[type=time]').fill('10:30');
-  await page.locator('.stopc .row:has-text("Tappa 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('#pp-q').fill('bar frascati'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
-  await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
-  await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
-  assert(/Bar Centrale/.test(await page.locator('.stopc').innerText()));
-  /* ordine cronologico: la nuova tappa resta sul giorno dell'ultima, con un'ora più presto sale in cima */
-  await page.click('#wz-addstop'); await page.waitForFunction(() => document.querySelectorAll('.stopc').length === 2);
-  assert.equal(await page.locator('.stopc').nth(1).locator('.seg button.on').innerText(), 'Giorno 1', 'E nuova tappa non sul giorno 1');
-  await page.locator('.stopc').nth(1).locator('input[type=time]').fill('09:00');
-  await page.locator('.stopc').nth(1).locator('input[type=time]').evaluate(e => e.blur());
-  await page.waitForFunction(() => document.querySelector('.stopc input[type=time]').value === '09:00', null, { timeout: 4000 });
-  assert(/Bar Centrale/.test(await page.locator('.stopc').nth(1).innerText()), 'E tappa delle 10:30 non scesa al secondo posto');
-  await page.locator('.stopc').first().locator('.stop-h .ib').click(); await page.waitForFunction(() => document.querySelectorAll('.stopc').length === 1);
-  /* dove si dorme: alla fine del giorno 1 cerco il luogo per indirizzo */
-  assert.equal(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').count(), 1, 'E dove si dorme assente');
-  await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').click(); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
-  await top().locator('#pp-q').fill('frascati hotel'); await top().locator('.pp-sf button').click(); await page.waitForTimeout(700);
-  await top().locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
-  await top().locator('.sb.r').click(); await page.waitForSelector('#wz-addstop'); await page.waitForTimeout(300);
-  assert(/Bar Centrale/.test(await page.locator('.sheet.in .row:has-text("Arrivo giorno 1")').innerText()), 'E pernottamento non salvato');
-  await noOverflow('tappe'); await page.click('#wz-next'); await page.waitForSelector('.sheet.in .row:has-text("Destinazione")'); ok('E passo 4: tappa con giorno, indirizzo e pernottamento');
+  /* E. Tappe: «Aggiungi tappa» apre subito la ricerca (niente schede vuote); orario e giorno nel foglio della tappa */
+  const stopsD1 = () => page.locator('.sheet.in .rl-wrap').first().locator('.rl-stop');
+  async function addBar(q) {
+    await page.click('#rl-add-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
+    await page.locator('.sheet:has(.pp)').locator('#pp-q').fill(q); await page.locator('.sheet:has(.pp)').locator('.pp-sf button').click(); await page.waitForTimeout(700);
+    await page.locator('.sheet:has(.pp)').locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
+    await page.locator('.sheet:has(.pp)').locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
+  }
+  async function setTime(i, v) {
+    await stopsD1().nth(i).click(); await page.waitForSelector('#rl-time'); await page.waitForTimeout(300);
+    const sh = page.locator('.sheet:has(#rl-time)'); /* non '.sheet.in' last(): durante l'animazione prenderebbe il foglio sotto */
+    if (i === 0 && v === '10:30') { assert(await sh.locator('.seg button:has-text("Giorno 2")').count() === 1, 'E selettore giorno assente'); assert.equal(await sh.locator('.seg button.on').innerText(), 'Giorno 1'); }
+    await page.fill('#rl-time', v); await sh.locator('.sb.r').click(); await page.waitForSelector('#rl-time', { state: 'detached' }); await page.waitForTimeout(300);
+  }
+  assert.equal(await stopsD1().count(), 0); await addBar('bar frascati');
+  assert.equal(await stopsD1().count(), 1); assert(/ora\?/.test(await stopsD1().first().innerText()), 'E tappa senza orario');
+  await setTime(0, '10:30'); assert(/10:30/.test(await stopsD1().first().innerText()));
+  /* l'ordine lo decide chi crea il Run: un orario fuori ordine non sposta la tappa ma la segnala */
+  await addBar('frascati'); await setTime(1, '09:00');
+  assert.equal(await stopsD1().nth(1).locator('.rl-tm').innerText(), '⚠︎ 09:00', 'E la tappa non deve spostarsi da sola, segnata col triangolo');
+  assert.equal(await page.locator('.sheet.in .rl-stop.rl-warn').count(), 1, 'E orario fuori ordine non segnalato'); assert.equal(await page.locator('.sheet.in .rl-whint').count(), 1);
+  /* Riordina: frecce su/giù, ritrovo e arrivo fissi */
+  await page.click('#rl-ord-1'); await page.waitForSelector('.rl-mv');
+  assert(await page.locator('.rl-mv button').first().isDisabled(), 'E prima freccia su attiva');
+  await page.locator('.sheet.in .rl-wrap').first().locator('.rl-mv button').nth(2).click(); await page.waitForTimeout(200);
+  await page.click('#rl-ord-1'); await page.waitForTimeout(200);
+  assert.deepEqual(await stopsD1().locator('.rl-tm').allInnerTexts(), ['09:00', '10:30'], 'E riordino'); assert.equal(await page.locator('.sheet.in .rl-stop.rl-warn').count(), 0);
+  /* Elimina: subito, con «Annulla» per tornare indietro */
+  await stopsD1().first().click(); await page.waitForSelector('#rl-del'); await page.waitForTimeout(250); await page.click('#rl-del');
+  await page.waitForFunction(() => document.querySelectorAll('.sheet.in .rl-wrap')[0].querySelectorAll('.rl-stop').length === 1);
+  await page.click('.toast-b'); await page.waitForFunction(() => document.querySelectorAll('.sheet.in .rl-wrap')[0].querySelectorAll('.rl-stop').length === 2);
+  assert.equal(await stopsD1().first().locator('.rl-tm').innerText(), '09:00', 'E annulla rimette la tappa al suo posto');
+  await stopsD1().first().click(); await page.waitForSelector('#rl-del'); await page.waitForTimeout(250); await page.click('#rl-del');
+  await page.waitForFunction(() => document.querySelectorAll('.sheet.in .rl-wrap')[0].querySelectorAll('.rl-stop').length === 1);
+  /* dove si dorme: l'arrivo del giorno 1 è il pernottamento; il giorno 2 parte da lì */
+  assert(/Arrivo giorno 1/.test(await page.locator('#rl-end-1').innerText()), 'E dove si dorme assente');
+  await page.click('#rl-end-1'); await page.waitForSelector('.pp'); await page.waitForTimeout(300);
+  await page.locator('.sheet:has(.pp)').locator('#pp-q').fill('frascati hotel'); await page.locator('.sheet:has(.pp)').locator('.pp-sf button').click(); await page.waitForTimeout(700);
+  await page.locator('.sheet:has(.pp)').locator('.pp-r', { hasText: 'Bar Centrale' }).click(); await page.waitForTimeout(300);
+  await page.locator('.sheet:has(.pp)').locator('.sb.r').click(); await page.waitForSelector('.sheet:has(.pp)', { state: 'detached' }); await page.waitForTimeout(300);
+  assert(/Bar Centrale/.test(await page.locator('#rl-end-1').innerText()), 'E pernottamento non salvato');
+  assert(/Bar Centrale/.test(await page.locator('#rl-start-2').innerText()), 'E il giorno 2 deve partire dal pernottamento');
+  await noOverflow('percorso'); ok('E percorso: aggiungi, orario, riordina, elimina con annulla, pernottamento');
 
   /* F. Destinazione saltabile */
-  await page.click('#wz-next'); await page.waitForSelector('#wz-fee'); ok('F passo 5: destinazione saltabile');
+  await page.click('#wz-next'); await page.waitForSelector('#wz-fee'); assert.equal(await prog(), 'Passo 4 di 5'); ok('F destinazione saltabile');
 
   /* G. Dettagli: quota, posti; e tutte le voci del Run (costi, km, percorso, incaricato, dove si dorme) */
   await page.fill('#wz-fee', '25'); await page.fill('#wz-max', '30'); await noOverflow('dettagli');
@@ -129,7 +147,7 @@ async function run(devName) {
   await page.fill('#wz-url', 'https://maps.google.com/?q=castelli');
   /* orario di partenza del giorno 2 (più giorni) */
   await page.locator('.sheet.in input[data-day="2"]').fill('08:30');
-  await page.click('#wz-next'); await page.waitForSelector('#wz-publish'); assert.equal(await prog(), 'Passo 7 di 7'); ok('G passo 6: tutte le voci del Run');
+  await page.click('#wz-next'); await page.waitForSelector('#wz-publish'); assert.equal(await prog(), 'Passo 5 di 5'); ok('G passo 4: tutte le voci del Run');
 
   /* H. Riepilogo: valori leggibili, tocco su una riga per modificare */
   const sum = await page.locator('.sheet.in').last().innerText();
@@ -154,7 +172,7 @@ async function run(devName) {
   await page.evaluate(() => RB.runWizard()); await page.waitForSelector('#wz-title'); await page.fill('#wz-title', 'Senza ritrovo');
   await toSummary(); assert(/Da completare.*ritrovo/s.test(await page.locator('.sheet.in').last().innerText()), 'L banner manca ritrovo');
   const n1 = log.filter(l => l.fn === 'rc_run_save').length; await page.click('#wz-publish'); await page.waitForSelector('.sheet.in .row:has-text("Ritrovo")');
-  assert.equal(log.filter(l => l.fn === 'rc_run_save').length, n1, 'L ha pubblicato senza ritrovo'); assert.equal(await prog(), 'Passo 3 di 7'); ok('L pubblica bloccato senza ritrovo, salta al passo giusto');
+  assert.equal(log.filter(l => l.fn === 'rc_run_save').length, n1, 'L ha pubblicato senza ritrovo'); assert.equal(await prog(), 'Passo 3 di 5'); ok('L pubblica bloccato senza ritrovo, salta al passo giusto');
 
   /* M. Salva bozza con dati minimi (titolo + data) */
   const n2 = log.filter(l => l.fn === 'rc_run_save').length;
