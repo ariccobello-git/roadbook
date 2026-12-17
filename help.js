@@ -76,6 +76,10 @@
         ["Altro → Importa soci da Excel. Puoi anche esportare l'elenco aggiornato.", "More → Import members from Excel. You can also export the updated list."]],
       [["Chi può fare cosa?", "Who can do what?"],
         ["Altro → Profili di accesso: per ogni ruolo scegli i permessi, per esempio creare Run, vedere i telefoni o gestire le emergenze.", "More → Access profiles: choose the permissions for each role, such as creating Runs, seeing phone numbers or handling emergencies."]],
+      [["Come passa un Prospect a Effettivo?", "How does a Prospect become a full member?"],
+        ["Chi si iscrive entra come Prospect. Nella sua scheda tocca «Passa a Effettivo» e indica la data del passaggio. Le cariche del Direttivo, Head Road Captain e Safety si danno solo agli Effettivi.", "New members join as Prospect. In their profile tap \"Make full member\" and enter the date. Board roles, Head Road Captain and Safety are for full members only."]],
+      [["Posso cambiare i permessi di un profilo predefinito?", "Can I change a built-in profile's permissions?"],
+        ["Sì: Altro → Profili di accesso. Ogni profilo predefinito parte da un preset che puoi personalizzare; «Ripristina preset» lo riporta com'era. Amministratore non si modifica. Per un profilo nuovo scegli «Parti da».", "Yes: More → Access profiles. Each built-in profile starts from a preset you can customise; \"Restore preset\" puts it back. Administrator can't be edited. For a new profile pick \"Start from\"."]],
       [["Dove cambio nome, logo e modalità di pagamento?", "Where do I change name, logo and payment details?"],
         ["Altro → Impostazioni chapter per nome e logo, Altro → Come pagare la quota per IBAN e contanti.", "More → Chapter settings for name and logo, More → How to pay the fee for IBAN and cash."]]
     ]

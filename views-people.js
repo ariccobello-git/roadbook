@@ -25,6 +25,8 @@
     root.appendChild(h('div', { class: 'search' }, RB.icon('search'), inp));
     root.appendChild(RB.seg([{ v: 'all', label: t('f_all') }, { v: 'org', label: t('f_org') }, { v: 'soci', label: t('f_soci') }], RB.ui.memFilter, function (v) { RB.ui.memFilter = v; draw(); }));
     root.appendChild(h('div', { class: 'mem-sort' }, h('span', { class: 'sm' }, t('rep_sort_by')), RB.seg([{ v: 'rank', label: t('sort_rank') }, { v: 'az', label: 'A-Z' }], RB.ui.memSort || 'rank', function (v) { RB.ui.memSort = v; draw(); }, 'mini')));
+    var nPro = RB.members().filter(function (m) { return m.active && m.status === 'prospect'; }).length;
+    root.appendChild(h('div', { class: 'mem-sort', id: 'mem-status' }, h('span', { class: 'sm' }, t('member_status')), RB.seg([{ v: 'all', label: t('f_all') }, { v: 'effettivo', label: t('st_effettivi') }, { v: 'prospect', label: t('st_prospect') + ' ' + nPro }], RB.ui.memStatus || 'all', function (v) { RB.ui.memStatus = v; draw(); }, 'mini')));
     root.appendChild(list);
     function draw() {
       RB.clear(list);
@@ -33,6 +35,7 @@
         if (!m.active && !admin) return false;
         if (f === 'org' && m.title === 'socio') return false;
         if (f === 'soci' && m.title !== 'socio') return false;
+        if (RB.ui.memStatus && RB.ui.memStatus !== 'all' && m.status !== RB.ui.memStatus) return false;
         return !q || (RB.fullName(m) + ' ' + (m.bike || '') + ' ' + (m.tessera || '')).toLowerCase().indexOf(q) >= 0;
       });
       src.sort(RB.ui.memSort === 'az' ? RB.byName : RB.byRank());
@@ -41,7 +44,8 @@
       src.forEach(function (m) {
         var right = [];
         if (!m.active) right.push(RB.chip(t('inactive'), 'wa'));
-        box.appendChild(RB.row({ lead: RB.av(m, ''), title: RB.fullName(m), sub: RB.titleName(m.title) + (m.bike ? ' · ' + m.bike : ''), onclick: function () { RB.memberDetail(m.id); },
+        /* Prospect nel sottotitolo: un chip in più a 320 px schiaccerebbe il nome */
+        box.appendChild(RB.row({ lead: RB.av(m, ''), title: RB.fullName(m), sub: (m.status === 'prospect' ? t('st_prospect') + ' · ' : '') + RB.titleName(m.title) + (m.bike ? ' · ' + m.bike : ''), onclick: function () { RB.memberDetail(m.id); },
           right: right.length ? h('span', { class: 'chips', style: 'margin:0' }, right) : null }));
       });
       list.appendChild(box);
@@ -65,8 +69,9 @@
       var edit = RB.can('members_edit') && RB.covers(m.title), f = h('div'), st = ctl.body.scrollTop;
       ctl.setTitle(RB.fullName(m));
       f.appendChild(h('div', { style: 'text-align:center;padding:8px 0 14px' }, h('div', { style: 'display:flex;justify-content:center' }, RB.av(m, 'xl')),
-        h('h2', { style: 'margin:10px 0 2px' }, RB.fullName(m)), h('div', { class: 'chips', style: 'justify-content:center' }, RB.chip(RB.titleName(m.title), 'acc'), m.active ? null : RB.chip(t('inactive'), 'wa'))));
+        h('h2', { style: 'margin:10px 0 2px' }, RB.fullName(m)), h('div', { class: 'chips', style: 'justify-content:center' }, RB.chip(RB.titleName(m.title), 'acc'), m.status === 'prospect' ? RB.chip(t('st_prospect'), '') : null, m.active ? null : RB.chip(t('inactive'), 'wa'))));
       var info = h('div', { class: 'list' });
+      if (m.status) info.appendChild(RB.row({ title: t('member_status'), value: m.status === 'prospect' ? t('st_prospect_1') : (m.effective_on ? t('st_effettivo_dal', RB.fmt.full(String(m.effective_on).slice(0, 10))) : t('st_effettivo_1')), go: false }));
       if (m.bike) info.appendChild(RB.row({ lead: RB.icon('moto'), title: t('bike'), value: m.bike, go: false }));
       if (m.phone) {
         info.appendChild(RB.row({ lead: RB.icon('phone'), title: t('phone'), value: m.phone, href: 'tel:' + m.phone.replace(/[^\d+]/g, '') }));
@@ -82,6 +87,7 @@
       }
       if (info.children.length) f.appendChild(info);
       if (m.notes) f.appendChild(h('div', { class: 'card', style: 'white-space:pre-wrap' }, m.notes));
+      if (edit && m.status === 'prospect') f.appendChild(h('div', { class: 'list', style: 'margin-top:14px' }, RB.row({ lead: RB.icon('check'), title: t('make_full'), sub: t('make_full_sub'), onclick: function () { RB.makeFull(m); } })));
       if (edit && m.access_code) {
         f.appendChild(RB.secT(t('invite')));
         var codeRow = RB.row({ title: m.access_code.slice(0, 4) + '-' + m.access_code.slice(4), cls: 'iban', go: false });
@@ -110,11 +116,56 @@
     window.open(url, '_blank', 'noopener');
   }
 
+  /* data di oggi (ora locale) come aaaa-mm-gg */
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function onlyFull(key) { var p = RB.profile(key); return !!(p && p.only_full); }
+
+  /* passaggio da Prospect a Effettivo: data (di base oggi), poi conferma */
+  RB.makeFull = function (m) {
+    var inp = RB.input('mk-date', today(), { type: 'date' });
+    inp.max = today(); if (m.joined_on) inp.min = String(m.joined_on).slice(0, 10);
+    var box = h('div', { id: 'mk-full' }, h('p', { class: 'sm', style: 'padding:0 6px' }, t('make_full_msg', RB.fullName(m))), h('div', { class: 'list' }, RB.field(t('effective_on'), inp)));
+    var ctl = RB.sheet({ title: t('make_full'), content: box, leftLabel: t('cancel'), right: { label: t('pp_confirm'), fn: function () {
+      var d = inp.value, e = RBL.statusErr(RB.profile(m.title), 'effettivo', d, m.joined_on ? String(m.joined_on).slice(0, 10) : '', today());
+      if (!d) { RB.toast(t('e_data_mancante'), 'err'); return; }
+      if (e) { RB.toast(RB.errMsg(e), 'err'); return; }
+      RB.act(ctl.right, function () { return RB.write('rc_member_status', { p_id: m.id, p_status: 'effettivo', p_date: d }); }, t('saved')).then(function (x) { if (x && x.ok) ctl.close(true); });
+    } } });
+    return ctl;
+  };
+
   RB.memberForm = function (id) {
     var m = id ? RB.mem(id) : null, title = m ? m.title : 'socio', active = m ? m.active : true;
+    /* prima iscrizione: Prospect */
+    var status = m && m.status ? m.status : 'prospect';
     var opts = RB.profiles().filter(function (p) { return p.key === title || RB.covers(p.key); }).reverse();
-    var sel = h('select', { id: 'mf-title' }, opts.map(function (p) { return h('option', { value: p.key, selected: p.key === title ? true : null }, RB.titleName(p.key)); }));
-    sel.value = title; sel.addEventListener('change', function () { title = sel.value; });
+    var sel = h('select', { id: 'mf-title' });
+    /* le cariche «Solo Effettivi» non si assegnano a un Prospect */
+    function drawOpts() {
+      RB.clear(sel);
+      opts.forEach(function (p) {
+        var off = status === 'prospect' && p.only_full && p.key !== title;
+        sel.appendChild(h('option', { value: p.key, selected: p.key === title ? true : null, disabled: off ? true : null }, RB.titleName(p.key) + (off ? ' · ' + t('only_full_short') : '')));
+      });
+      sel.value = title;
+    }
+    drawOpts();
+    sel.addEventListener('change', function () { title = sel.value; });
+    var effInp = RB.input('mf-eff', m && m.effective_on ? String(m.effective_on).slice(0, 10) : '', { type: 'date' });
+    effInp.max = today();
+    var effField = RB.field(t('effective_on'), effInp);
+    var stBox = h('div', { class: 'field', id: 'mf-status' }, h('span', null, t('member_status')));
+    function drawStatus() {
+      while (stBox.children.length > 1) stBox.removeChild(stBox.lastChild);
+      stBox.appendChild(RB.seg([{ v: 'prospect', label: t('st_prospect') }, { v: 'effettivo', label: t('st_effettivo_1') }], status, function (v) {
+        if (v === 'prospect' && onlyFull(title)) { RB.toast(t('e_solo_effettivi'), 'err'); drawStatus(); return; }
+        status = v; effField.style.display = v === 'effettivo' ? '' : 'none';
+        if (v === 'effettivo' && !effInp.value && !m) effInp.value = today();
+        drawOpts();
+      }, 'mini'));
+    }
+    drawStatus();
+    effField.style.display = status === 'effettivo' ? '' : 'none';
     var ph = { changed: false, data: null }, phBox = h('div', { class: 'tessrow' });
     function drawPh() {
       RB.clear(phBox);
@@ -131,6 +182,7 @@
       RB.field(t('first_name'), RB.input('mf-fn', m ? m.first_name : '', { max: 60 })), RB.field(t('last_name'), RB.input('mf-ln', m ? m.last_name : '', { max: 60 })),
       RB.field(t('phone'), RB.input('mf-ph', m ? m.phone : '', { type: 'tel', mode: 'tel', max: 30 })), RB.field('Email', RB.input('mf-em', m ? m.email : '', { type: 'email', mode: 'email', max: 120 })),
       RB.field(t('bike'), RB.input('mf-bike', m ? m.bike : '', { max: 80 })), RB.field(t('tessera'), RB.input('mf-te', m ? m.tessera : '', { max: 30 })),
+      stBox, effField,
       RB.field(t('role'), sel),
       RB.field(t('hog_until'), RB.input('mf-hog', m && m.hog_until ? String(m.hog_until).slice(0, 10) : '', { type: 'date' })),
       RB.field(t('release_year'), RB.input('mf-rel', m && m.release_year ? String(m.release_year) : '', { type: 'text', mode: 'numeric', max: 4, ph: String(new Date().getFullYear()) })),
@@ -147,10 +199,13 @@
     var ctl = RB.sheet({ title: m ? t('edit') : t('add_member'), content: box, full: true, leftLabel: t('cancel'),
       right: { label: t('save'), fn: function () {
         var p = { id: m ? m.id : null, first_name: RB.val('mf-fn'), last_name: RB.val('mf-ln'), phone: RB.val('mf-ph'), email: RB.val('mf-em'), bike: RB.val('mf-bike'), tessera: RB.val('mf-te'),
-          title: title, joined_on: RB.val('mf-jo'), birth_date: RB.val('mf-bi'), notes: RB.val('mf-no'), active: active, hog_until: RB.val('mf-hog'), release_year: RB.val('mf-rel') };
+          title: title, joined_on: RB.val('mf-jo'), birth_date: RB.val('mf-bi'), notes: RB.val('mf-no'), active: active, hog_until: RB.val('mf-hog'), release_year: RB.val('mf-rel'),
+          status: status, effective_on: status === 'effettivo' ? RB.val('mf-eff') : '' };
         if (p.release_year && !/^20\d\d$/.test(p.release_year)) { RB.toast(t('e_release_year'), 'err'); return; }
         if (!p.first_name || !p.last_name) { RB.toast(t('e_nome_mancante'), 'err'); return; }
         if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) { RB.toast(t('e_email'), 'err'); return; }
+        var se = RBL.statusErr(RB.profile(p.title), p.status, p.effective_on, p.joined_on, today());
+        if (se) { RB.toast(RB.errMsg(se), 'err'); return; }
         RB.act(ctl.right, function () {
           return RB.write('rc_member_save', { p: p }).then(function (x) {
             if (x && x.ok && ph.changed) return RB.write('rc_member_photo', { p_member: x.id || (m && m.id), p_data: ph.data }).then(function (y) { RB.refreshPhotos(); if (!y.ok) RB.toast(RB.errMsg(y.error), 'err'); return x; });
@@ -213,6 +268,20 @@
   };
 
   /* ================= IMPORT EXCEL ================= */
+  /* stessa regola del server: una carica «Solo Effettivi» non va a un Prospect.
+     Stato vuoto: il socio nuovo entra Prospect, quello già presente tiene il suo stato */
+  function checkStatus(res) {
+    var all = RB.members(), td = today();
+    res.rows = res.rows.filter(function (o) {
+      var old = all.filter(function (x) { return o.tessera && x.tessera && x.tessera.toLowerCase() === o.tessera.toLowerCase(); })[0] ||
+        all.filter(function (x) { return RBL.norm(x.first_name) === RBL.norm(o.first_name) && RBL.norm(x.last_name) === RBL.norm(o.last_name); })[0];
+      var st = o.status || (old ? old.status || 'effettivo' : 'prospect');
+      var e = RBL.statusErr(RB.profile(o.title || (old ? old.title : 'socio')), st, st === 'effettivo' ? o.effective_on || (old && old.effective_on ? String(old.effective_on).slice(0, 10) : '') : '', o.joined_on || (old && old.joined_on ? String(old.joined_on).slice(0, 10) : ''), td);
+      if (e) res.invalid.push({ row: o.row || '?', reason: e === 'solo_effettivi' ? 'solo_effettivi' : 'data_non_valida' });
+      return !e;
+    });
+    return res;
+  }
   RB.importSheet = function () {
     var box = h('div', { class: 'imp' }), ctl;
     function step1() {
@@ -223,7 +292,7 @@
         var inp = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none', onchange: function () {
           var f = inp.files && inp.files[0]; if (inp.parentNode) inp.parentNode.removeChild(inp); if (!f) return;
           RB.toast(t('reading'));
-          RB.xls.read(f).then(function (matrix) { step2(RBL.rowsFromMatrix(matrix, RB.profiles().filter(function (p) { return RB.covers(p.key); }))); }, function () { RB.toast(t('e_xls'), 'err'); });
+          RB.xls.read(f).then(function (matrix) { step2(checkStatus(RBL.rowsFromMatrix(matrix, RB.profiles().filter(function (p) { return RB.covers(p.key); })))); }, function () { RB.toast(t('e_xls'), 'err'); });
         } });
         document.body.appendChild(inp); inp.click();
       } }, RB.icon('file'), t('choose_file')));

@@ -90,7 +90,9 @@
     joined_on: ['data iscrizione', 'iscritto dal', 'data di iscrizione', 'iscrizione', 'joined', 'join date', 'member since'],
     notes: ['note', 'notes', 'annotazioni', 'osservazioni'],
     hog_until: ['scadenza hog', 'scadenza tessera hog', 'hog scadenza', 'tessera hog scadenza', 'hog fino al', 'hog expiry', 'hog expiration'],
-    release_year: ['liberatoria', 'anno liberatoria', 'liberatoria anno', 'release', 'waiver']
+    release_year: ['liberatoria', 'anno liberatoria', 'liberatoria anno', 'release', 'waiver'],
+    status: ['stato', 'stato socio', 'tipo socio', 'status', 'member status'],
+    effective_on: ['effettivo dal', 'data effettivo', 'data passaggio effettivo', 'passaggio a effettivo', 'effective since', 'full member since']
   };
   L.FIELDS = Object.keys(SYN);
 
@@ -142,6 +144,29 @@
     var d = L.parseDate(v); if (d) return d.slice(0, 4);
     var m = /^\s*(20\d\d)\s*$/.exec(String(v)); return m ? m[1] : '';
   };
+  /* stato del socio da testo libero: 'prospect', 'effettivo', '' se vuoto, null se non riconosciuto */
+  L.parseStatus = function (v) {
+    var n = norm(v);
+    if (!n) return '';
+    if (['prospect', 'p', 'aspirante', 'in prova'].indexOf(n) >= 0) return 'prospect';
+    if (['effettivo', 'effettiva', 'effettivi', 'e', 'full', 'full member', 'member'].indexOf(n) >= 0) return 'effettivo';
+    return null;
+  };
+  /* stesse regole del server (rc_private.status_err): codice d'errore oppure '' */
+  L.statusErr = function (profile, status, eff, joined, today) {
+    if (status !== 'prospect' && status !== 'effettivo') return 'dati_non_validi';
+    if (status === 'prospect') return profile && profile.only_full ? 'solo_effettivi' : '';
+    if (eff && eff > today) return 'data_effettivo_futura';
+    if (eff && joined && eff < joined) return 'data_effettivo_prima';
+    return '';
+  };
+  /* profilo predefinito diverso dal suo preset (permessi, Direttivo o «Solo Effettivi») */
+  L.presetChanged = function (p) {
+    if (!p || !p.builtin || !p.preset) return false;
+    var a = (p.perms || []).slice().sort().join(','), b = (p.preset.perms || []).slice().sort().join(',');
+    return a !== b || !!p.in_direttivo !== !!p.preset.in_direttivo || !!p.only_full !== !!p.preset.only_full;
+  };
+
   /* documenti del socio per un Run: tessera HOG valida alla data del Run e liberatoria dell'anno del Run.
      La liberatoria si controlla solo se il chapter ha iniziato a registrarla (almeno un socio con l'anno). */
   L.memberDocs = function (m, runDate, releaseTracked) {
@@ -187,17 +212,22 @@
         bike: text(cell(row, map.bike)), notes: text(cell(row, map.notes)),
         title: L.resolveRole(text(cell(row, map.title)), profiles),
         birth_date: L.parseDate(cell(row, map.birth_date)), joined_on: L.parseDate(cell(row, map.joined_on)),
-        hog_until: L.parseDate(cell(row, map.hog_until)), release_year: L.parseYear(cell(row, map.release_year))
+        hog_until: L.parseDate(cell(row, map.hog_until)), release_year: L.parseYear(cell(row, map.release_year)),
+        status: L.parseStatus(cell(row, map.status)), effective_on: L.parseDate(cell(row, map.effective_on))
       };
       var bd = map.birth_date !== undefined ? cell(row, map.birth_date) : '', jd = map.joined_on !== undefined ? cell(row, map.joined_on) : '';
       if (!o.first_name || !o.last_name) { out.invalid.push({ row: r + 1, reason: 'nome_mancante' }); continue; }
       if (o.title === null) { out.invalid.push({ row: r + 1, reason: 'ruolo_sconosciuto', value: text(cell(row, map.title)) }); continue; }
       if (o.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) { out.invalid.push({ row: r + 1, reason: 'email_non_valida' }); continue; }
-      var hd = map.hog_until !== undefined ? cell(row, map.hog_until) : '';
-      if ((bd !== '' && !o.birth_date) || (jd !== '' && !o.joined_on) || (hd !== '' && !o.hog_until)) { out.invalid.push({ row: r + 1, reason: 'data_non_valida' }); continue; }
+      var hd = map.hog_until !== undefined ? cell(row, map.hog_until) : '', ed = map.effective_on !== undefined ? cell(row, map.effective_on) : '';
+      if ((bd !== '' && !o.birth_date) || (jd !== '' && !o.joined_on) || (hd !== '' && !o.hog_until) || (text(ed) !== '' && !o.effective_on)) { out.invalid.push({ row: r + 1, reason: 'data_non_valida' }); continue; }
+      if (o.status === null) { out.invalid.push({ row: r + 1, reason: 'stato_sconosciuto', value: text(cell(row, map.status)) }); continue; }
+      if (o.effective_on && !o.status) o.status = 'effettivo';
+      if (o.status === 'prospect' && o.effective_on) { out.invalid.push({ row: r + 1, reason: 'stato_data' }); continue; }
       var key = o.tessera ? 't:' + o.tessera.toLowerCase() : 'n:' + norm(o.first_name) + '|' + norm(o.last_name);
       if (seen[key]) { out.invalid.push({ row: r + 1, reason: 'doppione' }); continue; }
       seen[key] = true;
+      o.row = r + 1;
       out.rows.push(o);
     }
     return out;

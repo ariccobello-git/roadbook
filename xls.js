@@ -40,12 +40,12 @@
   function template() {
     return lib().then(function (X) {
       var wb = X.utils.book_new();
-      var head = ['Cognome', 'Nome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Data iscrizione', 'Scadenza HOG', 'Liberatoria', 'Note'];
+      var head = ['Cognome', 'Nome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Stato', 'Data iscrizione', 'Effettivo dal', 'Scadenza HOG', 'Liberatoria', 'Note'];
       var ws = X.utils.aoa_to_sheet([head]);
       ws['!cols'] = head.map(function (h) { return { wch: Math.max(14, h.length + 2) }; });
       X.utils.book_append_sheet(wb, ws, 'Soci');
       var roles = RB.profiles().filter(function (p) { return RB.covers(p.key); });
-      var info = [[RB.t('xls_help_title')], [RB.t('xls_help_1')], [RB.t('xls_help_2')], [RB.t('xls_help_3')], [RB.t('xls_help_4')]];
+      var info = [[RB.t('xls_help_title')], [RB.t('xls_help_1')], [RB.t('xls_help_2')], [RB.t('xls_help_3')], [RB.t('xls_help_4')], [RB.t('xls_help_5')]];
       var w2 = X.utils.aoa_to_sheet(info); w2['!cols'] = [{ wch: 100 }];
       X.utils.book_append_sheet(wb, w2, RB.t('xls_help_sheet'));
       var rr = [[RB.t('role'), RB.t('xls_roles_perms')]].concat(roles.map(function (p) {
@@ -59,12 +59,12 @@
 
   function exportMembers() {
     return lib().then(function (X) {
-      var rows = [['Cognome', 'Nome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Data iscrizione', 'Scadenza HOG', 'Liberatoria', 'Attivo', 'Note']];
+      var rows = [['Cognome', 'Nome', 'Telefono', 'Email', 'Data di nascita', 'N. Tessera', 'Moto', 'Ruolo', 'Stato', 'Data iscrizione', 'Effettivo dal', 'Scadenza HOG', 'Liberatoria', 'Attivo', 'Note']];
       RB.members().forEach(function (m) {
-        rows.push([m.last_name, m.first_name, m.phone || '', m.email || '', m.birth_date || '', m.tessera || '', m.bike || '', RB.titleName(m.title), m.joined_on || '', m.hog_until || '', m.release_year || '', m.active ? 'Si' : 'No', m.notes || '']);
+        rows.push([m.last_name, m.first_name, m.phone || '', m.email || '', m.birth_date || '', m.tessera || '', m.bike || '', RB.titleName(m.title), m.status === 'prospect' ? 'Prospect' : 'Effettivo', m.joined_on || '', m.effective_on || '', m.hog_until || '', m.release_year || '', m.active ? 'Si' : 'No', m.notes || '']);
       });
       var wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(rows);
-      ws['!cols'] = [14, 16, 16, 26, 14, 12, 18, 18, 14, 14, 11, 8, 30].map(function (w) { return { wch: w }; });
+      ws['!cols'] = [14, 16, 16, 26, 14, 12, 18, 18, 11, 14, 14, 14, 11, 8, 30].map(function (w) { return { wch: w }; });
       X.utils.book_append_sheet(wb, ws, 'Soci');
       save(X, wb, 'roadbook-soci.xlsx');
     });
