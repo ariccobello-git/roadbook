@@ -20,7 +20,7 @@
     var list = h('div'), admin = RB.can('members_edit');
     var total = RB.members().filter(function (m) { return m.active; }).length;
     var right = admin ? [RB.iconBtn('plus', t('add_member'), function () { RB.memberForm(null); }, true), RB.iconBtn('altro', t('more'), function () { RB.memberTools(); })] : null;
-    root.appendChild(RB.title(t('tab_soci'), total + ' ' + t('members_n'), right));
+    root.appendChild(RB.title(t('tab_membri'), total + ' ' + t('members_n'), right));
     var inp = h('input', { type: 'search', placeholder: t('search'), '.value': RB.ui.q, autocomplete: 'off', oninput: function () { RB.ui.q = inp.value.trim().toLowerCase(); draw(); } });
     root.appendChild(h('div', { class: 'search' }, RB.icon('search'), inp));
     root.appendChild(RB.seg([{ v: 'all', label: t('f_all') }, { v: 'org', label: t('f_org') }, { v: 'soci', label: t('f_soci') }], RB.ui.memFilter, function (v) { RB.ui.memFilter = v; draw(); }));
@@ -274,7 +274,7 @@
 
   /* ================= DIRETTIVO ================= */
   RB.views.dir = function (root) {
-    root.appendChild(RB.title(t('tab_dir'), RB.chapterName()));
+    root.appendChild(RB.title(t('tab_membri'), RB.chapterName()));
     var any = false;
     /* due organizzazioni distinte: direttivo e operativo (profili ordinati per rango) */
     [[true, 'dir_direttivo'], [false, 'dir_operativo']].forEach(function (grp) {

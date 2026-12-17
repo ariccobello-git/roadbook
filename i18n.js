@@ -837,7 +837,7 @@
     st_annullato: ["Annullato", "Cancelled", "Annulé"], st_concluso: ["Concluso", "Completed", "Terminé"], st_programmato: ["Programmato", "Scheduled", "Prévu"],
     status: ["Stato", "Status", "Statut"],
     stops: ["Tappe", "Stops", "Étapes"],
-    tab_altro: ["Altro", "More", "Plus"], tab_dir: ["Direttivo", "Board", "Bureau"], tab_quote: ["Quote", "Fees", "Cotisations"], tab_run: ["Run", "Runs", "Runs"], tab_soci: ["Soci", "Members", "Membres"],
+    tab_altro: ["Altro", "More", "Plus"], tab_dir: ["Direttivo", "Board", "Bureau"], tab_quote: ["Quote", "Fees", "Cotisations"], tab_run: ["Run", "Runs", "Runs"], tab_soci: ["Soci", "Members", "Membres"], tab_membri: ["Membri", "People", "Personnes"],
     tessera: ["N. tessera", "Membership no.", "N° de carte"],
     th_arancio: ["Arancio", "Orange", "Orange"], th_rosso: ["Rosso", "Red", "Rouge"], th_rosa: ["Rosa", "Pink", "Rose"], th_viola: ["Viola", "Purple", "Violet"],
     th_indaco: ["Indaco", "Indigo", "Indigo"], th_blu: ["Blu", "Blue", "Bleu"], th_verde: ["Verde", "Green", "Vert"], th_grafite: ["Grafite", "Graphite", "Graphite"], th_garage: ["Garage", "Garage", "Garage"],

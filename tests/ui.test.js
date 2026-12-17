@@ -278,7 +278,7 @@ async function newPage(browser, vp, level, log, errors) {
   await page.screenshot({ path: SHOTS + '11-altro-garage.png' });
   await page.click('.tab[data-tab=run]'); await page.waitForTimeout(300); await page.screenshot({ path: SHOTS + '12-run-garage.png' });
   await page.click('.tab[data-tab=altro]'); await page.click('.seg button:has-text("English")'); await page.waitForTimeout(300);
-  assert.ok((await page.textContent('.tabs')).includes('Members') && (await page.textContent('.tabs')).includes('Home')); step('lingua inglese');
+  assert.ok((await page.textContent('.tabs')).includes('People') && (await page.textContent('.tabs')).includes('Home')); step('lingua inglese');
   await page.click('.seg button:has-text("Français")'); await page.waitForTimeout(300);
   assert.ok((await page.textContent('.tabs')).includes('Accueil')); step('lingua francese');
   await page.click('.seg button:has-text("Italiano")'); await page.click('.sw8 button[data-t=arancio]');

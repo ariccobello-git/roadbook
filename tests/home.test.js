@@ -183,6 +183,9 @@ async function run(devName) {
   const rows = await page.locator('.aud-row').count(); assert(rows >= 1, 'J1 lista membri visibile: ' + rows);
   assert(await page.locator('.aud-chk.on').count() >= 1, 'J1 almeno un membro selezionato');
   const cnt = await page.locator('#aud-cnt').innerText(); assert(/\d+/.test(cnt), 'J1 contatore ' + cnt);
+  /* 6.8.0: righe come nella scheda Membri; ricerca ≥ 16 px (sotto iPhone ingrandisce la pagina) */
+  const fsz = await page.evaluate(() => [getComputedStyle(document.querySelector('.aud-row .rt b')).fontSize, getComputedStyle(document.querySelector('#aud-s')).fontSize].map(parseFloat));
+  assert(fsz[0] >= 17 && fsz[1] >= 16, 'J1 caratteri destinatari ' + fsz);
   ok('J1 chip Direttivo: lista con spunte e contatore');
   /* deselezionare il primo membro */
   const before = await page.locator('.aud-chk.on').count();

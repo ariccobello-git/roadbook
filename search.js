@@ -93,7 +93,7 @@
       var n = list.childNodes.length;
       group('sez', t('gs_sections'), sections().filter(function (s) { return hit(words, s.title + ' ' + (s.sub || '')); }));
       group('run', t('tab_run'), runs(words));
-      group('soci', t('tab_soci'), members(words));
+      group('soci', t('tab_membri'), members(words));
       group('faq', t('gs_faq'), faq(words));
       providers.forEach(function (fn, i) { try { var g = fn(words); if (g && g.items) group('p' + i, g.title, g.items); } catch (e) { if (window.console) console.error(e); } });
       if (list.childNodes.length === n) list.appendChild(RB.empty('search', t('gs_none'), t('gs_none_d')));

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, app = document.getElementById('app');
-  var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_soci'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', 'tab_altro']];
+  var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_membri'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', 'tab_altro']];
   var lastSig = '', pending = false, installEvt = null, shellKey = '';
   /* Soci e Direttivo servono solo a chi può vedere l'elenco dei soci */
   /* soci: 4 schede (Run, Meteo, Quote, Altro); Soci e Direttivo stanno in Altro → Il Chapter */
@@ -151,7 +151,7 @@
   document.addEventListener('focusout', function () { if (pending) { pending = false; setTimeout(RB.render, 150); } });
 
   /* ---------- sezione Altro ---------- */
-  /* Soci e Direttivo in una sola scheda (6.0.0: la Home è l'ottava voce, le schede restano 7 e larghe abbastanza per il pollice) */
+  /* Soci e Direttivo in una sola scheda «Membri» (6.8.0; 6.0.0: la Home è l'ottava voce, le schede restano 7 e larghe abbastanza per il pollice) */
   var socList = RB.views.soci;
   RB.views.soci = function (root) {
     var sub = RB.ui.socTab === 'dir' ? 'dir' : 'soci';
