@@ -43,19 +43,19 @@
   }
   L.norm = norm;
 
-  /* testo libero dei ruoli predefiniti (italiano, inglese, francese) */
+  /* testo libero dei ruoli predefiniti (italiano, inglese) */
   var ROLE_SYN = {
-    socio: ['socio', 'soci', 'member', 'membre', 'membro', 'tesserato', 'ordinario'],
-    admin: ['admin', 'amministratore', 'administrator', 'administrateur'],
+    socio: ['socio', 'soci', 'member', 'membro', 'tesserato', 'ordinario'],
+    admin: ['admin', 'amministratore', 'administrator'],
     presidente: ['presidente', 'president'],
-    direttore: ['direttore', 'direttrice', 'director', 'directeur'],
-    vice_direttore: ['vice direttore', 'vicedirettore', 'vice direttrice', 'vice director', 'vice directeur'],
+    direttore: ['direttore', 'direttrice', 'director'],
+    vice_direttore: ['vice direttore', 'vicedirettore', 'vice direttrice', 'vice director'],
     head_road_captain: ['head road captain', 'head road capitain', 'head road capitan', 'head roadcaptain', 'head road cap', 'head rc', 'hrc', 'capo road captain'],
     road_captain: ['road captain', 'road capitain', 'road capitan', 'roadcaptain', 'road cap', 'rc', 'capo strada'],
-    safety: ['safety', 'safety officer', 'responsabile sicurezza', 'responsable securite'],
-    segretario: ['segretario', 'segretaria', 'secretary', 'secretaire', 'secrétaire'],
-    tesoriere: ['tesoriere', 'tesoriera', 'treasurer', 'tresorier', 'trésorier'],
-    officer: ['officer', 'officers', 'ufficiale', 'officier']
+    safety: ['safety', 'safety officer', 'responsabile sicurezza'],
+    segretario: ['segretario', 'segretaria', 'secretary'],
+    tesoriere: ['tesoriere', 'tesoriera', 'treasurer'],
+    officer: ['officer', 'officers', 'ufficiale']
   };
   /* testo libero (anche da Excel) -> chiave del profilo, oppure null se non riconosciuto.
      Cella vuota = socio. `profiles` (facoltativo) aggiunge i profili personalizzati e limita ai profili esistenti. */
@@ -77,20 +77,20 @@
     return null;
   };
 
-  /* intestazioni colonna riconosciute (italiano, inglese, francese) */
+  /* intestazioni colonna riconosciute (italiano, inglese) */
   var SYN = {
-    first_name: ['nome', 'first name', 'firstname', 'name', 'prenom', 'given name'],
-    last_name: ['cognome', 'last name', 'lastname', 'surname', 'nom', 'nom de famille', 'family name'],
+    first_name: ['nome', 'first name', 'firstname', 'name', 'given name'],
+    last_name: ['cognome', 'last name', 'lastname', 'surname', 'family name'],
     phone: ['telefono', 'cellulare', 'cell', 'tel', 'phone', 'mobile', 'telephone', 'numero di telefono'],
-    email: ['email', 'e mail', 'mail', 'posta elettronica', 'courriel'],
-    birth_date: ['data di nascita', 'nascita', 'nato il', 'birth date', 'birthdate', 'date of birth', 'date de naissance', 'dob'],
-    tessera: ['tessera', 'n tessera', 'numero tessera', 'n socio', 'numero socio', 'membership', 'membership number', 'member number', 'numero de membre', 'hog'],
+    email: ['email', 'e mail', 'mail', 'posta elettronica'],
+    birth_date: ['data di nascita', 'nascita', 'nato il', 'birth date', 'birthdate', 'date of birth', 'dob'],
+    tessera: ['tessera', 'n tessera', 'numero tessera', 'n socio', 'numero socio', 'membership', 'membership number', 'member number', 'hog'],
     bike: ['moto', 'motocicletta', 'modello moto', 'bike', 'motorcycle', 'modello'],
-    title: ['ruolo', 'titolo', 'carica', 'role', 'title', 'fonction', 'qualifica'],
-    joined_on: ['data iscrizione', 'iscritto dal', 'data di iscrizione', 'iscrizione', 'joined', 'join date', 'member since', 'date d adhesion', 'inscrit depuis'],
-    notes: ['note', 'notes', 'annotazioni', 'remarques', 'osservazioni'],
-    hog_until: ['scadenza hog', 'scadenza tessera hog', 'hog scadenza', 'tessera hog scadenza', 'hog fino al', 'hog expiry', 'hog expiration', 'expiration hog', 'expiration h o g'],
-    release_year: ['liberatoria', 'anno liberatoria', 'liberatoria anno', 'release', 'waiver', 'decharge', 'annee decharge']
+    title: ['ruolo', 'titolo', 'carica', 'role', 'title', 'qualifica'],
+    joined_on: ['data iscrizione', 'iscritto dal', 'data di iscrizione', 'iscrizione', 'joined', 'join date', 'member since'],
+    notes: ['note', 'notes', 'annotazioni', 'osservazioni'],
+    hog_until: ['scadenza hog', 'scadenza tessera hog', 'hog scadenza', 'tessera hog scadenza', 'hog fino al', 'hog expiry', 'hog expiration'],
+    release_year: ['liberatoria', 'anno liberatoria', 'liberatoria anno', 'release', 'waiver']
   };
   L.FIELDS = Object.keys(SYN);
 
@@ -1220,31 +1220,31 @@
   /* ---------- programma del Run incollato o letto da file (5.5.0) ----------
      Regole semplici e prudenti: si prende solo ciò che è riconosciuto con sicurezza, nel dubbio il campo resta vuoto.
      Restituisce i dati trovati; i luoghi sono testi da cercare (q), le righe non usate finiscono nelle note. */
-  var MESI = { gennaio: 1, gen: 1, january: 1, janvier: 1, febbraio: 2, feb: 2, february: 2, fevrier: 2, marzo: 3, march: 3, mars: 3, aprile: 4, apr: 4, april: 4, avril: 4,
-    maggio: 5, mag: 5, may: 5, mai: 5, giugno: 6, giu: 6, june: 6, juin: 6, luglio: 7, lug: 7, july: 7, juillet: 7, agosto: 8, ago: 8, august: 8, aout: 8,
-    settembre: 9, set: 9, sett: 9, september: 9, septembre: 9, ottobre: 10, ott: 10, october: 10, octobre: 10, novembre: 11, nov: 11, november: 11,
-    dicembre: 12, dic: 12, december: 12, decembre: 12 };
+  var MESI = { gennaio: 1, gen: 1, january: 1, febbraio: 2, feb: 2, february: 2, marzo: 3, march: 3, aprile: 4, apr: 4, april: 4,
+    maggio: 5, mag: 5, may: 5, giugno: 6, giu: 6, june: 6, luglio: 7, lug: 7, july: 7, agosto: 8, ago: 8, august: 8,
+    settembre: 9, set: 9, sett: 9, september: 9, ottobre: 10, ott: 10, october: 10, novembre: 11, nov: 11, november: 11,
+    dicembre: 12, dic: 12, december: 12 };
   var MESE_RX = '(' + Object.keys(MESI).sort(function (a, b) { return b.length - a.length; }).join('|') + ')';
   var GIORNO_RX = '(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|lun|mar|mer|gio|ven|sab|dom)\\.?';
   var PK = {
-    meeting: /^(?:ritrovo|raduno|appuntamento|concentramento|punto\s+d[i']\s*(?:incontro|ritrovo)|meeting(?:\s+point)?|rendez-vous)\b/i,
-    start: /^(?:partenza|si\s+parte|start|d[ée]part)\b/i,
-    dest: /^(?:destinazione|meta|arrivo|destination|arriv[ée]e)\b/i,
-    stop: /^(?:sosta|soste|pausa|tappa|caff[eèé]|colazione|pranzo|cena|aperitivo|merenda|rifornimento|benzina|carburante|visita|stop|d[ée]jeuner|d[îi]ner)\b/i,
-    back: /^(?:rientro|ritorno|fine|chiusura|saluti|retour)\b/i,
-    fee: /^(?:quota|costo|contributo|prezzo|partecipazione|tariffa|fee|prix|tarif)\b/i,
+    meeting: /^(?:ritrovo|raduno|appuntamento|concentramento|punto\s+d[i']\s*(?:incontro|ritrovo)|meeting(?:\s+point)?)\b/i,
+    start: /^(?:partenza|si\s+parte|start)\b/i,
+    dest: /^(?:destinazione|meta|arrivo|destination)\b/i,
+    stop: /^(?:sosta|soste|pausa|tappa|caff[eèé]|colazione|pranzo|cena|aperitivo|merenda|rifornimento|benzina|carburante|visita|stop)\b/i,
+    back: /^(?:rientro|ritorno|fine|chiusura|saluti)\b/i,
+    fee: /^(?:quota|costo|contributo|prezzo|partecipazione|tariffa|fee)\b/i,
     max: /\b(?:posti|max(?:imo)?|partecipanti|places)\b/i,
-    until: /\b(?:iscrizion[ie]|prenotazion[ie]|adesion[ie]|conferm[ae]|scadenza|entro|inscriptions?|sign-?ups?)(?![a-z])/i,
-    diff: /\b(?:difficolt[aà]|livello|difficult[ée]|level)(?![a-z])/i,
-    title: /^(?:titolo|title|titre)\s*[:\-–]\s*/i,
-    day: /^(?:(\d{1,2})\s*[°º]?\s*(?:giorno|day|jour)|(?:giorno|day|jour)\s*(\d{1,2}))\b/i
+    until: /\b(?:iscrizion[ie]|prenotazion[ie]|adesion[ie]|conferm[ae]|scadenza|entro|sign-?ups?)(?![a-z])/i,
+    diff: /\b(?:difficolt[aà]|livello|level)(?![a-z])/i,
+    title: /^(?:titolo|title)\s*[:\-–]\s*/i,
+    day: /^(?:(\d{1,2})\s*[°º]?\s*(?:giorno|day)|(?:giorno|day)\s*(\d{1,2}))\b/i
   };
   function kindOf(s) {
     s = String(s || '').toLowerCase();
     if (/harley|h-d\b|\bhd\b/.test(s)) return 'hd';
     if (/agriturismo/.test(s)) return 'agri';
     if (/hotel|albergo|b&b|pernott/.test(s)) return 'hotel';
-    if (/pranzo|cena|ristorante|trattoria|osteria|pizzeria|d[ée]jeuner|d[îi]ner/.test(s)) return 'ristorante';
+    if (/pranzo|cena|ristorante|trattoria|osteria|pizzeria/.test(s)) return 'ristorante';
     if (/caff[eèé]|colazione|\bbar\b|aperitivo|merenda/.test(s)) return 'bar';
     if (/rifornimento|benzina|carburante|area\s+di\s+servizio|distributore/.test(s)) return 'area';
     return 'altro';
@@ -1259,7 +1259,7 @@
   }
   /* prima data della riga: { date: 'YYYY-MM-DD', days } oppure null */
   L.progDate = function (s, now) {
-    var m, rng = new RegExp('(\\d{1,2})\\s*(?:-|–|al|e|&|to|au)\\s*(?:' + GIORNO_RX + '\\s*)?(\\d{1,2})\\s+(?:di\\s+)?' + MESE_RX + '\\b(?:\\s+(\\d{4}))?', 'i');
+    var m, rng = new RegExp('(\\d{1,2})\\s*(?:-|–|al|e|&|to)\\s*(?:' + GIORNO_RX + '\\s*)?(\\d{1,2})\\s+(?:di\\s+)?' + MESE_RX + '\\b(?:\\s+(\\d{4}))?', 'i');
     var one = new RegExp('\\b(\\d{1,2})\\s*[°º]?\\s+(?:di\\s+)?' + MESE_RX + '\\b(?:\\s+(\\d{4}))?', 'i');
     var y, mo, d, days = 1, d2;
     s = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');

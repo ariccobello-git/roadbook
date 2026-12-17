@@ -27,7 +27,7 @@
     /* ricerca unica per nome o indirizzo: Photon (vicinanza a Roma), con Nominatim come riserva */
     search: function (q, bias) {
       var b = bias && L.hasCoords(bias) ? bias : HOME;
-      var lg = lang(), lp = (lg === 'en' || lg === 'fr' || lg === 'de') ? '&lang=' + lg : '';
+      var lg = lang(), lp = lg === 'en' ? '&lang=' + lg : '';
       var url = PHOTON + '/api/?limit=8&lat=' + b.lat + '&lon=' + b.lng + '&location_bias_scale=0.6' + lp + '&q=' + encodeURIComponent(q);
       return getJson(url, 12000).then(L.parsePhoton).then(function (r) {
         return r && r.length ? r : nominatimSearch(q);

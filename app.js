@@ -44,7 +44,7 @@
         if (r.ok) { start(); } else { err.textContent = r.error === 'auth' ? t('e_auth') : RB.errMsg(r.error); RB.feel('err'); }
       });
     }
-    var langs = RB.seg([{ v: 'it', label: 'Italiano' }, { v: 'en', label: 'English' }, { v: 'fr', label: 'Français' }], RB.pref.lang, function (v) { RB.pref.lang = v; RB.savePref(); RB.applyPref(); loginScreen('', resume); });
+    var langs = RB.seg([{ v: 'it', label: 'Italiano' }, { v: 'en', label: 'English' }], RB.pref.lang, function (v) { RB.pref.lang = v; RB.savePref(); RB.applyPref(); loginScreen('', resume); });
     app.appendChild(h('div', { class: 'login' },
       h('img', { class: 'logo' + (RB.logoSrc() === 'icon-180.png' ? '' : ' logo-img'), src: RB.logoSrc(), alt: '' }),
       h('h1', null, '9076 RoadBook'), h('p', { class: 'sub' }, t('login_sub')),
@@ -240,7 +240,7 @@
       RB.row({ lead: RB.icon('route'), title: t('x2_stats'), sub: t('x2_stats_d'), onclick: function () { RB.statsSheet(false); } }),
       RB.row({ lead: RB.icon('quote'), title: t('help_title'), sub: t('help_sub'), id: 'x-help-row', onclick: function () { RB.helpSheet(); } })));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:14px' },
-      RB.row({ lead: RB.icon('edit'), title: t('sa_prefs'), sub: { it: 'Italiano', en: 'English', fr: 'Français' }[RB.pref.lang] + ' · ' + t('th_' + RB.pref.theme), id: 'sa-prefs', onclick: prefSheet })));
+      RB.row({ lead: RB.icon('edit'), title: t('sa_prefs'), sub: { it: 'Italiano', en: 'English' }[RB.pref.lang] + ' · ' + t('th_' + RB.pref.theme), id: 'sa-prefs', onclick: prefSheet })));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:22px' }, RB.row({ title: t('logout'), cls: 'act dng', go: false, onclick: askLogout })));
     root.appendChild(h('p', { class: 'sm', style: 'text-align:center;margin-top:18px' }, '9076 RoadBook · ' + RB.chapterName()));
   }
@@ -275,7 +275,7 @@
   /* lingua, 8 colori, aspetto e suoni: in Altro per lo staff, in un foglio per i soci */
   function prefBlock(root, again) {
     root.appendChild(h('div', { class: 'list' }, h('div', { class: 'field' }, h('span', null, t('language')),
-      RB.seg([{ v: 'it', label: 'Italiano' }, { v: 'en', label: 'English' }, { v: 'fr', label: 'Français' }], RB.pref.lang, function (v) { RB.pref.lang = v; RB.savePref(); RB.applyPref(); again(); }))));
+      RB.seg([{ v: 'it', label: 'Italiano' }, { v: 'en', label: 'English' }], RB.pref.lang, function (v) { RB.pref.lang = v; RB.savePref(); RB.applyPref(); again(); }))));
     var sw = h('div', { class: 'sw8 nine' });
     RB.THEMES.forEach(function (th) {
       var col = { arancio: 'hsl(26 100% 46%)', rosso: 'hsl(3 80% 50%)', rosa: 'hsl(335 78% 54%)', viola: 'hsl(278 58% 52%)', indaco: 'hsl(240 68% 58%)', blu: 'hsl(211 100% 46%)', verde: 'hsl(142 62% 34%)', grafite: 'hsl(220 9% 36%)' }[th];
