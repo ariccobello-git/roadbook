@@ -87,11 +87,17 @@ async function run(devName) {
   assert.equal(await page.getAttribute('#x-qr', 'data-qr'), 'RBK1:' + ID(1)); const qb = await page.locator('#x-qr').boundingBox(); assert(qb.width >= 180 && Math.abs(qb.width - qb.height) < 3, 'QR quadrato e grande'); ok('tessera con QR');
   await page.keyboard.press('Escape'); await page.waitForTimeout(350);
 
-  /* statistiche */
-  await page.click('#x-tools .row:has-text("Le mie statistiche")'); await page.waitForSelector('#x-stats .xs');
-  const nums = await page.locator('#x-stats .xstats').first().locator('b').allTextContents(); assert.equal(nums[0], '2'); ok('statistiche personali (2 Run)');
+  /* il mio report (tutti gli anni: i Run di prova possono cadere a cavallo d'anno) */
+  await page.click('#x-my-report'); await page.waitForSelector('#x-stats .xs');
+  await page.selectOption('#rp-year', ''); await page.waitForTimeout(100);
+  const nums = await page.locator('#x-stats .xstats').first().locator('b').allTextContents(); assert.equal(nums[0], '2'); ok('il mio report (2 Run, tutti gli anni)');
+  assert(/Pernottamenti/.test(await page.textContent('#rp-spend')) && (await page.textContent('#rp-total')).includes('0,00'), 'spese a zero senza quote'); await noOverflow('il mio report');
   await page.keyboard.press('Escape'); await page.waitForTimeout(350);
-  await page.click('#x-tools .row:has-text("Statistiche del Chapter")'); await page.waitForSelector('#x-stats .xbar'); assert((await page.textContent('#x-stats')).includes('Più presenti')); ok('statistiche Chapter');
+  /* report del Chapter: anno del Run concluso più recente */
+  await page.click('#x-ch-report'); await page.waitForSelector('#x-stats #rc-comp');
+  await page.selectOption('#rc-year', String(new Date(Date.now() - 20 * DAY).getFullYear())); await page.waitForSelector('#x-stats .xbar');
+  const ct = await page.textContent('#x-stats'); assert(ct.includes('Più presenti') && ct.includes('Presenze per Run') && ct.includes('Run 2'), 'report Chapter'); assert(!ct.includes('Quote arretrate'), 'senza permessi niente quote'); ok('report del Chapter');
+  await noOverflow('report Chapter');
   await page.keyboard.press('Escape'); await page.waitForTimeout(350);
 
   /* aiuto e domande frequenti */

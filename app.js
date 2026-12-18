@@ -2,13 +2,16 @@
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, app = document.getElementById('app');
-  var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_membri'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', 'tab_altro']];
+  var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_membri'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', '']];
   var lastSig = '', pending = false, installEvt = null, shellKey = '';
   /* Soci e Direttivo servono solo a chi può vedere l'elenco dei soci */
   /* soci: 4 schede (Run, Meteo, Quote, Altro); Soci e Direttivo stanno in Altro → Il Chapter */
   function visibleTabs() { var simple = RB.simpleView(); return TABS.filter(function (x) { return x[0] === 'report' ? RB.can('reports_view') : ((x[0] !== 'soci' && x[0] !== 'dir') || (RB.can('members_view') && !simple)); }); }
 
   RB.visibleTabs = visibleTabs;
+  /* l'ultima scheda: «Profilo» per i soci, «Gestione» per chi organizza (6.13.0) */
+  RB.lastTabLabel = function () { return RB.simpleView() ? t('tab_profilo') : t('tab_gestione'); };
+  function tabLabel(x) { return x[2] ? t(x[2]) : RB.lastTabLabel(); }
 
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; if (RB.S.code) RB.render(); });
 
@@ -69,7 +72,7 @@
     vt.forEach(function (x) {
       tabs.appendChild(h('button', { type: 'button', class: 'tab', 'data-tab': x[0], onclick: function () {
         if (RB.ui.tab !== x[0]) { RB.ui.tab = x[0]; RB.feel('tap'); } window.scrollTo(0, 0); RB.render();
-      } }, RB.icon(x[1]), h('span', null, t(x[2]))));
+      } }, RB.icon(x[1]), h('span', null, tabLabel(x))));
     });
     tabs.appendChild(h('button', { type: 'button', class: 'side-out', id: 'side-out', onclick: askLogout }, RB.icon('out'), h('span', null, t('logout'))));
     app.appendChild(h('div', { class: 'shell' }, tabs, h('main', { class: 'view', id: 'view' }), h('div', { class: 'relfoot', id: 'relfoot', 'aria-hidden': 'true' }, 'v' + RB.RELEASE)));
@@ -115,7 +118,7 @@
     if (!document.getElementById('view') || shellKey !== visibleTabs().map(function (x) { return x[0]; }).join()) shell();
     if (!visibleTabs().some(function (x) { return x[0] === RB.ui.tab; })) RB.ui.tab = 'home';
     var main = document.getElementById('view'), y = window.scrollY;
-    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === RB.ui.tab); var s = b.querySelector('span'); var x = TABS.filter(function (q) { return q[0] === b.getAttribute('data-tab'); })[0]; if (s && x) s.textContent = t(x[2]); });
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === RB.ui.tab); var s = b.querySelector('span'); var x = TABS.filter(function (q) { return q[0] === b.getAttribute('data-tab'); })[0]; if (s && x) s.textContent = tabLabel(x); });
     /* pallino rosso sulla Home: avvisi non ancora letti */
     var ht = document.querySelector('.tab[data-tab=home]'), un = RB.noticesUnread ? RB.noticesUnread() : 0, dot = ht && ht.querySelector('.dot');
     if (ht && un && !dot) ht.appendChild(h('i', { class: 'dot', id: 'home-dot' }, String(un))); else if (dot && un) dot.textContent = String(un); else if (dot) dot.remove();
@@ -163,7 +166,7 @@
 
   RB.views.altro = function (root) {
     var me = RB.S.me, m = RB.mem(me.id) || me, staff = RB.isStaff(), anyTool = staff || RB.can('members_edit') || RB.can('settings_edit') || RB.can('profiles_manage');
-    root.appendChild(RB.title(t('tab_altro')));
+    root.appendChild(RB.title(RB.lastTabLabel()));
 
     var av = RB.av(RB.mem(me.id), 'lg');
     root.appendChild(h('div', { class: 'card', style: 'display:flex;align-items:center;gap:14px' },
@@ -233,11 +236,12 @@
   /* Altro per i soci: solo ciò che serve, raggruppato per uso; il resto sta in fogli dedicati */
   function simpleAltro(root, meList, codeRow) {
     meList.insertBefore(RB.row({ lead: RB.icon('qr'), title: t('x2_card'), sub: t('x2_card_d'), id: 'sa-card', onclick: function () { RB.cardSheet(); } }), codeRow);
+    var due = RB.myDueRow(new Date().getFullYear(), true); if (due) meList.insertBefore(due, codeRow);
     root.appendChild(h('div', { class: 'list', id: 'push-list', style: 'margin-top:14px' }, RB.pushRow(), emgRow()));
     root.appendChild(h('div', { class: 'list', id: 'sa-more', style: 'margin-top:14px' },
       RB.can('members_view') ? RB.row({ lead: RB.icon('soci'), title: t('sa_chapter'), sub: t('sa_chapter_d'), id: 'sa-chapter', onclick: chapterSheet }) : null,
       RB.row({ lead: RB.icon('store'), title: RB.dealerName(), sub: t('dealer_sub'), id: 'sa-dealer', onclick: function () { RB.dealerSheet(); } }),
-      RB.row({ lead: RB.icon('route'), title: t('x2_stats'), sub: t('x2_stats_d'), onclick: function () { RB.statsSheet(false); } }),
+      RB.row({ lead: RB.icon('chart'), title: t('rp_my'), sub: t('rp_my_d'), id: 'sa-report', onclick: function () { RB.myReport(); } }),
       RB.row({ lead: RB.icon('quote'), title: t('help_title'), sub: t('help_sub'), id: 'x-help-row', onclick: function () { RB.helpSheet(); } })));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:14px' },
       RB.row({ lead: RB.icon('edit'), title: t('sa_prefs'), sub: { it: 'Italiano', en: 'English' }[RB.pref.lang] + ' · ' + t('th_' + RB.pref.theme), id: 'sa-prefs', onclick: prefSheet })));
