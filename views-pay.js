@@ -3,13 +3,13 @@
   'use strict';
   var RB = window.RB, RBL = window.RBL, h = RB.h, t = RB.t;
   var MAX_PDF = 1400000;
-  RB.S.pay = { payments: [], receipts: [], expenses: [], claims: [], at: 0 };
+  RB.S.pay = { payments: [], receipts: [], expenses: [], claims: [], dues: [], at: 0 };
 
   RB.payLoad = function () {
     if (!RB.S.code) return Promise.resolve(false);
     return RB.rpc('rc_pay_list', { p_code: RB.S.code }).then(function (r) {
       RB.S.pay.at = Date.now();
-      if (r && r.ok) { RB.S.pay = { payments: r.payments || [], receipts: r.receipts || [], expenses: r.expenses || [], claims: r.claims || [], at: Date.now() }; return true; }
+      if (r && r.ok) { RB.S.pay = { payments: r.payments || [], receipts: r.receipts || [], expenses: r.expenses || [], claims: r.claims || [], dues: r.dues || [], at: Date.now() }; return true; }
       return false;
     });
   };

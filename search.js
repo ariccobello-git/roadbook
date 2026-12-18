@@ -20,8 +20,10 @@
     function add(ok, title, icon, go, sub) { if (ok) out.push({ title: title, sub: sub, icon: icon, go: go }); }
     var simple = RB.simpleView && RB.simpleView();
     add(true, t('x2_card'), 'qr', function () { RB.cardSheet(); }, t('x2_card_d'));
-    add(true, t('x2_stats'), 'route', function () { RB.statsSheet(false); }, t('x2_stats_d'));
-    add(!simple && RB.can('members_view'), t('x2_st_chapter'), 'route', function () { RB.statsSheet(true); }, t('x2_st_chapter_d'));
+    add(true, t('rp_my'), 'chart', function () { RB.myReport(); }, t('rp_my_d'));
+    add(!simple && RB.can('members_view'), t('rp_ch'), 'chart', function () { RB.chapterReport(); }, t('rp_ch_d'));
+    add(RB.duesCanSee(), t('du_manage'), 'quote', function () { RB.duesSheet(); }, t('du_manage_d'));
+    add(true, t('h_my_qr'), 'qr', function () { RB.cardSheet(); }, t('x2_card_d'));
     add(simple && RB.can('members_view'), t('sa_chapter'), 'soci', function () { RB.chapterSheet(); }, t('sa_chapter_d'));
     add(true, t('help_title'), 'help', function () { RB.helpSheet(); }, t('help_sub'));
     add(true, RB.dealerName(), 'store', function () { RB.dealerSheet(); }, t('dealer_sub'));

@@ -377,6 +377,7 @@
     var info = payInfo(), me = RB.S.me, runs = feeRuns();
     root.appendChild(RB.title(t('tab_quote'), t('fees_info')));
     RB.payFresh(); RB.payBlock(root);
+    RB.duesBlock(root);
 
     /* le mie quote: importo e rate dei Run a cui partecipo */
     root.appendChild(RB.secT(t('my_fees')));

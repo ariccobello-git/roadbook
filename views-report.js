@@ -193,6 +193,7 @@
     if ((RB.ui.repTab || 'dash') === 'dash') { dashboard(root); return; }
     root.appendChild(RB.secT(t('rep_standard')));
     var l = h('div', { class: 'list' }), perms = RB.S.me.perms;
+    l.appendChild(RB.row({ lead: RB.icon('chart'), title: t('rp_ch'), sub: t('rp_ch_d'), id: 'rep-chapter', onclick: function () { RB.chapterReport(); } }));
     R.STANDARD.forEach(function (s) {
       if (s.perm && perms.indexOf(s.perm) < 0) return;
       l.appendChild(RB.row({ lead: RB.icon('file'), title: t('rs_' + s.id), sub: t('rsd_' + s.id), onclick: function () { RB.reportView(s.def, t('rs_' + s.id), null, !!s.yearly); } }));

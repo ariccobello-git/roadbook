@@ -212,6 +212,8 @@
     var me = RB.S.me;
     RB.noticesLoad();
     root.appendChild(RB.title(t('h_hi', me.first_name || ''), RB.chapterName(), RB.can('runs_edit') ? RB.iconBtn('plus', t('new_run'), function () { RB.newRun(); }, true) : null));
+    /* tessera con il QR a un tocco, sopra la piega: al ritrovo si mostra senza cercarla */
+    root.appendChild(h('button', { type: 'button', class: 'btn sec h-qr', id: 'h-qr', onclick: function () { RB.feel('tap'); RB.cardSheet(); } }, RB.icon('qr'), h('span', null, t('h_my_qr'))));
     var db = RB.draftBanner(); if (db) root.appendChild(db);
     var nx = upcoming()[0];
     /* meteo pericoloso e revisioni da approvare: gli stessi avvisi in cima ai Run */

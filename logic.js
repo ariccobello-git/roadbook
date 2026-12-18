@@ -1035,6 +1035,67 @@
     return { runs: done.length, avg: withData.length ? Math.round(tot * 10 / withData.length) / 10 : 0, km: done.reduce(function (a, r) { return a + (r.km || 0); }, 0), top: top, byMonth: byMonth, active: Object.keys(byMember).length };
   };
 
+  /* ---------- quote associative e report (6.13.0) ---------- */
+  /* anno di un Run o di una data: quello del calendario locale (Roma) */
+  L.yearOf = function (d) { var x = new Date(d); return isNaN(x) ? null : x.getFullYear(); };
+  var R2 = function (x) { return Math.round(x * 100) / 100; };
+  /* quota di un socio per un anno, o null */
+  L.dueFor = function (dues, memberId, year) { return (dues || []).filter(function (d) { return d.member_id === memberId && +d.year === +year; })[0] || null; };
+  /* riepilogo delle quote di un anno: pagate e da pagare (numero e importo) */
+  L.duesSummary = function (dues, year) {
+    var o = { n: 0, paidN: 0, paidAmt: 0, unpaidN: 0, unpaidAmt: 0 };
+    (dues || []).forEach(function (d) {
+      if (+d.year !== +year) return; o.n++;
+      if (d.paid_at) { o.paidN++; o.paidAmt = R2(o.paidAmt + (+d.amount || 0)); } else { o.unpaidN++; o.unpaidAmt = R2(o.unpaidAmt + (+d.amount || 0)); }
+    });
+    return o;
+  };
+  /* arretrati: quote non pagate degli anni fino a «year» compreso, per socio (dal più vecchio) */
+  L.duesArrears = function (dues, year) {
+    var by = {};
+    (dues || []).forEach(function (d) { if (!d.paid_at && +d.year <= +year && +d.amount > 0) { (by[d.member_id] = by[d.member_id] || { member_id: d.member_id, years: [], amount: 0 }); by[d.member_id].years.push(+d.year); by[d.member_id].amount = R2(by[d.member_id].amount + (+d.amount)); } });
+    return Object.keys(by).map(function (k) { by[k].years.sort(); return by[k]; }).sort(function (a, b) { return a.years[0] - b.years[0] || b.amount - a.amount; });
+  };
+  /* anni che hanno dati per un socio (Run fatti o quote), dal più recente */
+  L.reportYears = function (runs, signups, dues, memberId) {
+    var set = {}, mine = {};
+    (signups || []).forEach(function (s) { if (!memberId || s.member_id === memberId) mine[s.run_id] = 1; });
+    (runs || []).forEach(function (r) { if (r.status !== 'bozza' && (!signups || mine[r.id])) { var y = L.yearOf(r.run_date); if (y) set[y] = 1; } });
+    (dues || []).forEach(function (d) { if (!memberId || d.member_id === memberId) set[+d.year] = 1; });
+    return Object.keys(set).map(Number).sort(function (a, b) { return b - a; });
+  };
+  /* report personale di un anno (year null = tutti gli anni): presenze e spese per tipologia.
+     Spese dei Run = quanto costano i Run a cui ha detto «Sì» (non annullati): il pernottamento è il prezzo della
+     sistemazione scelta, «Run e pasti» la quota base (se non c'è sistemazione) più gli extra. Quote = quote associative pagate. */
+  L.memberReport = function (runs, signups, dues, memberId, year, now) {
+    var inY = function (d) { return year == null || L.yearOf(d) === +year; };
+    var ys = (runs || []).filter(function (r) { return inY(r.run_date); });
+    var st = L.statsMember(ys, signups, memberId, now), byRun = {};
+    (signups || []).forEach(function (s) { if (s.member_id === memberId) byRun[s.run_id] = s; });
+    var sp = { dues: 0, rooms: 0, runs: 0, total: 0 };
+    ys.forEach(function (r) {
+      var sg = byRun[r.id]; if (!sg || sg.status !== 'si' || r.status === 'annullato' || r.status === 'bozza') return;
+      var pp = 1 + ((sg && sg.passengers) || 0), rm = L.roomOf(r, sg.room);
+      if (rm) sp.rooms = R2(sp.rooms + Math.max(0, +rm.price || 0) * pp); else sp.runs = R2(sp.runs + L.runFee(r) * pp);
+      sp.runs = R2(sp.runs + L.extrasOf(r, sg));
+    });
+    (dues || []).forEach(function (d) { if (d.member_id === memberId && d.paid_at && (year == null || +d.year === +year)) sp.dues = R2(sp.dues + (+d.amount || 0)); });
+    sp.total = R2(sp.dues + sp.rooms + sp.runs);
+    return { attended: st.attended, signed: st.signed, done: st.done, km: st.km, nights: st.nights, rate: st.rate, last: st.last, spend: sp };
+  };
+  /* report del Chapter di un anno: composizione, presenze per Run, quote */
+  L.chapterReport = function (runs, signups, members, dues, year, now) {
+    var act = (members || []).filter(function (m) { return m.active !== false; });
+    var comp = { active: act.length, effettivi: act.filter(function (m) { return m.status !== 'prospect'; }).length, prospect: act.filter(function (m) { return m.status === 'prospect'; }).length,
+      joined: act.filter(function (m) { return m.joined_on && L.yearOf(m.joined_on) === +year; }).length };
+    var per = {};
+    (signups || []).forEach(function (s) { var o = per[s.run_id] = per[s.run_id] || { signed: 0, present: 0 }; if (s.status === 'si') o.signed++; if (s.checked_in) o.present++; });
+    var list = (runs || []).filter(function (r) { return r.status !== 'bozza' && r.status !== 'annullato' && L.yearOf(r.run_date) === +year; })
+      .sort(function (a, b) { return new Date(a.run_date) - new Date(b.run_date); })
+      .map(function (r) { var o = per[r.id] || { signed: 0, present: 0 }; return { run: r, signed: o.signed, present: o.present, past: new Date(r.run_date).getTime() < (now || Date.now()) }; });
+    return { composition: comp, runs: list, dues: L.duesSummary(dues, year), arrears: L.duesArrears(dues, year) };
+  };
+
   /* ---------- import di un percorso condiviso da Google Maps ---------- */
   /* primo link Google Maps dentro un testo condiviso ("Indicazioni per ... https://maps.app.goo.gl/...") */
   L.gmapsFind = function (txt) {

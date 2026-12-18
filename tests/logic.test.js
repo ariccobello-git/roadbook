@@ -511,4 +511,32 @@ t('Soste in ordine cronologico', ()=>{
   assert.deepStrictEqual(L.sortStops([]),[]); assert.deepStrictEqual(L.sortStops(null),[]);
   assert.deepStrictEqual(L.sortStops([{name:'z'},{name:'y',day:'1',time:'07:00'}]).map(s=>s.name),['z','y'],'giorno mancante = 1, senza ora resta al suo posto');
 });
+t('6.13.0 quote associative e report', () => {
+  const dues=[{member_id:'a',year:2026,amount:50,paid_at:'2026-02-01',method:'bonifico'},{member_id:'b',year:2026,amount:50,paid_at:null},{member_id:'b',year:2025,amount:45,paid_at:null},{member_id:'c',year:2025,amount:45,paid_at:'2025-03-01'},{member_id:'c',year:2027,amount:0,paid_at:null}];
+  assert.deepStrictEqual(L.duesSummary(dues,2026),{n:2,paidN:1,paidAmt:50,unpaidN:1,unpaidAmt:50});
+  assert.deepStrictEqual(L.duesSummary(dues,2030),{n:0,paidN:0,paidAmt:0,unpaidN:0,unpaidAmt:0},'anno senza quote');
+  assert.deepStrictEqual(L.duesSummary(null,2026).n,0,'nessun dato');
+  const ar=L.duesArrears(dues,2026); assert.strictEqual(ar.length,1); assert.deepStrictEqual([ar[0].member_id,ar[0].years,ar[0].amount],['b',[2025,2026],95]);
+  assert.strictEqual(L.duesArrears(dues,2025)[0].amount,45,'gli anni dopo non contano'); assert.strictEqual(L.duesArrears(dues,2027).length,1,'quota a 0 non è un arretrato');
+  assert.strictEqual(L.dueFor(dues,'a','2026').amount,50); assert.strictEqual(L.dueFor(dues,'a',2025),null);
+  const runs=[{id:'r1',run_date:'2026-03-10T08:00:00Z',km:200,days:2,status:'concluso',fee:30,rooms:[{id:'d',name:'Doppia',price:80}],extras:[{id:'c',name:'Cena',price:25}]},
+    {id:'r2',run_date:'2026-05-10T08:00:00Z',km:100,days:1,status:'concluso',fee:15},
+    {id:'r3',run_date:'2026-06-10T08:00:00Z',km:90,days:1,status:'annullato',fee:40},
+    {id:'r4',run_date:'2025-06-10T08:00:00Z',km:150,days:1,status:'concluso',fee:20},
+    {id:'r5',run_date:'2026-07-10T08:00:00Z',km:80,days:1,status:'bozza',fee:99}];
+  const su=[{run_id:'r1',member_id:'a',status:'si',checked_in:true,room:'d',passengers:1,extras:{c:2}},{run_id:'r2',member_id:'a',status:'si',checked_in:false},{run_id:'r3',member_id:'a',status:'si'},{run_id:'r4',member_id:'a',status:'si',checked_in:true},{run_id:'r5',member_id:'a',status:'si'},{run_id:'r1',member_id:'b',status:'si',checked_in:true},{run_id:'r2',member_id:'b',status:'no'}];
+  const now=Date.UTC(2026,11,18);
+  const m=L.memberReport(runs,su,dues,'a',2026,now);
+  assert.deepStrictEqual([m.attended,m.km,m.nights],[1,200,1]);
+  assert.deepStrictEqual(m.spend,{dues:50,rooms:160,runs:65,total:275},'doppia x2 persone + 2 cene + quota r2; annullato e bozza fuori');
+  const all=L.memberReport(runs,su,dues,'a',null,now); assert.strictEqual(all.attended,2); assert.strictEqual(all.spend.runs,85); assert.strictEqual(all.spend.total,295);
+  assert.deepStrictEqual(L.memberReport(runs,su,dues,'zz',2026,now).spend,{dues:0,rooms:0,runs:0,total:0},'socio senza dati');
+  assert.deepStrictEqual(L.reportYears(runs,su,dues,'a'),[2026,2025]); assert.deepStrictEqual(L.reportYears(runs,null,dues,null),[2027,2026,2025]);
+  const ms=[{id:'a',active:true,status:'effettivo',joined_on:'2020-01-01'},{id:'b',active:true,status:'prospect',joined_on:'2026-04-01'},{id:'c',active:false,status:'effettivo'}];
+  const c=L.chapterReport(runs,su,ms,dues,2026,now);
+  assert.deepStrictEqual(c.composition,{active:2,effettivi:1,prospect:1,joined:1});
+  assert.deepStrictEqual(c.runs.map(x=>[x.run.id,x.signed,x.present]),[['r1',2,2],['r2',1,0]],'annullati e bozze fuori, in ordine di data');
+  assert.strictEqual(c.dues.paidN,1); assert.strictEqual(c.arrears[0].member_id,'b');
+  assert.strictEqual(L.yearOf('nonsense'),null);
+});
 console.log(n+' test passati');

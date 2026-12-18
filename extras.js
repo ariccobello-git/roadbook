@@ -1,4 +1,4 @@
-/* Roadbook · funzioni di secondo livello: avvisi, tessera con QR, check-in con scansione, statistiche, calendario, GPX, import Run da Excel, elenchi */
+/* Roadbook · funzioni di secondo livello: avvisi, tessera con QR, check-in con scansione, calendario, GPX, import Run da Excel, elenchi */
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, L = window.RBL;
@@ -144,7 +144,10 @@
     loadScript('vendor/qrcode.js', function () { return window.qrcode; }).then(function () {
       var q = window.qrcode(0, 'M'); q.addData(L.qrPayload(me.id)); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); qr.setAttribute('data-qr', L.qrPayload(me.id));
     }, function () { qr.textContent = t('e_generic'); });
-    return RB.sheet({ title: t('x2_card'), content: box, full: true, leftLabel: t('close') });
+    /* schermo sempre acceso mentre la tessera è aperta, così si inquadra senza toccare il telefono */
+    var lock = null;
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { lock = w; }, function () {}); } catch (e) {}
+    return RB.sheet({ title: t('x2_card'), content: box, full: true, leftLabel: t('close'), onclose: function () { try { if (lock) lock.release(); } catch (e) {} lock = null; } });
   };
 
   /* ---------- check-in con scansione tessere ---------- */
@@ -193,30 +196,6 @@
   };
 
   /* ---------- statistiche e storico ---------- */
-  RB.statsSheet = function (chapter) {
-    var d = RB.S.d || {}, runs = d.runs || [], su = d.signups || [], me = RB.S.me, body = h('div', { id: 'x-stats' });
-    var s = L.statsMember(runs, su, me.id), big = function (n, lab) { return h('div', { class: 'xs' }, h('b', { class: 'tn' }, String(n)), h('span', null, lab)); };
-    body.appendChild(RB.secT(t('x2_st_mine')));
-    body.appendChild(h('div', { class: 'xstats' }, big(s.attended, t('x2_st_runs')), big(s.km.toLocaleString(RB.loc()), t('x2_st_km')), big(s.rate + '%', t('x2_st_rate')), big(s.nights, t('x2_st_nights'))));
-    var ys = Object.keys(s.years).sort().reverse();
-    if (ys.length) { var yl = h('div', { class: 'list', style: 'margin-top:10px' }); ys.forEach(function (y) { yl.appendChild(RB.row({ title: y, value: String(s.years[y]), go: false })); }); body.appendChild(yl); }
-    if (s.last) body.appendChild(h('p', { class: 'sm', style: 'padding:0 6px' }, t('x2_st_last', s.last.title, RB.fmt.full(s.last.run_date))));
-    if (!s.attended) body.appendChild(h('p', { class: 'sm', style: 'padding:0 6px' }, t('x2_st_none')));
-    if (chapter) {
-      var c = L.statsChapter(runs, su, RB.members(), Date.now());
-      body.appendChild(RB.secT(t('x2_st_chapter')));
-      body.appendChild(h('div', { class: 'xstats' }, big(c.runs, t('x2_st_cruns')), big(c.avg, t('x2_st_avg')), big(c.active, t('x2_st_active')), big(c.km.toLocaleString(RB.loc()), t('x2_st_ckm'))));
-      var months = Object.keys(c.byMonth).sort().slice(-12);
-      if (months.length) {
-        var mx = Math.max.apply(null, months.map(function (k) { return c.byMonth[k]; })), bars = h('div', { class: 'xbars' });
-        months.forEach(function (k) { bars.appendChild(h('div', { class: 'xbar' }, h('i', { style: 'height:' + Math.max(8, Math.round(c.byMonth[k] * 70 / mx)) + 'px' }), h('b', null, String(c.byMonth[k])), h('span', null, k.slice(5)))); });
-        body.appendChild(h('div', { class: 'card' }, h('b', null, t('x2_st_months')), bars));
-      }
-      if (c.top.length) { var tl = h('div', { class: 'list' }); c.top.forEach(function (x, i) { tl.appendChild(RB.row({ lead: RB.av(x.m, 'sm'), title: (i + 1) + '. ' + RB.fullName(x.m), value: String(x.n), go: false })); }); body.appendChild(RB.secT(t('x2_st_top'))); body.appendChild(tl); }
-    }
-    return RB.sheet({ title: t(chapter ? 'x2_st_chapter' : 'x2_stats'), content: body, full: true, leftLabel: t('close') });
-  };
-
   /* ---------- calendario (.ics) ---------- */
   RB.icsDownload = function (run) {
     var txt = L.ics(run, RB.chapterName()), name = 'roadbook-' + String(run.title).replace(/[^\w]+/g, '_').toLowerCase().slice(0, 40) + '.ics';
@@ -271,8 +250,10 @@
   RB.extrasSection = function (root) {
     var l = h('div', { class: 'list', id: 'x-tools' });
     l.appendChild(RB.row({ lead: RB.icon('qr'), title: t('x2_card'), sub: t('x2_card_d'), onclick: function () { RB.cardSheet(); } }));
-    l.appendChild(RB.row({ lead: RB.icon('route'), title: t('x2_stats'), sub: t('x2_stats_d'), onclick: function () { RB.statsSheet(false); } }));
-    if (RB.can('members_view')) l.appendChild(RB.row({ lead: RB.icon('route'), title: t('x2_st_chapter'), sub: t('x2_st_chapter_d'), onclick: function () { RB.statsSheet(true); } }));
+    var due = RB.myDueRow(new Date().getFullYear(), true); if (due) l.appendChild(due);
+    l.appendChild(RB.row({ lead: RB.icon('chart'), title: t('rp_my'), sub: t('rp_my_d'), id: 'x-my-report', onclick: function () { RB.myReport(); } }));
+    if (RB.can('members_view')) l.appendChild(RB.row({ lead: RB.icon('chart'), title: t('rp_ch'), sub: t('rp_ch_d'), id: 'x-ch-report', onclick: function () { RB.chapterReport(); } }));
+    if (RB.duesCanSee()) l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('du_manage'), sub: t('du_manage_d'), id: 'x-dues', onclick: function () { RB.duesSheet(); } }));
     l.appendChild(RB.row({ lead: RB.icon('help'), title: t('help_title'), sub: t('help_sub'), id: 'x-help-row', onclick: function () { RB.helpSheet(); } }));
     if (RB.can('runs_edit')) {
       l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('x2_notices'), sub: t('x2_notices_d'), onclick: function () { RB.noticesManage(); } }));
