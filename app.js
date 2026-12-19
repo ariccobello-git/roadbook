@@ -333,12 +333,18 @@
      dopo una pausa lunga la schermata si ricostruisce; se il disegno non riparte, l'app si ricarica
      (codice, dati e GPS del Run sono salvati e riprendono da soli) */
   var hiddenAt = 0, AWAY_MS = 180000;
-  function reloadKeep() { try { if (RB.S.code) sessionStorage.setItem('rb.resume', RB.ui.tab || 'home'); } catch (e) {} location.reload(); }
+  /* dopo 3 minuti fuori dall'app si riparte dalla Home (6.13.1): si chiudono i fogli senza campi da compilare,
+     chi sta scrivendo in un modulo resta lì (le bozze si salvano comunque da sole) */
+  function goHome() {
+    RB.sheets.slice().forEach(function (s) { if (!(s.opts && s.opts.keep) && !s.el.querySelector('input:not([type=search]),textarea,select')) s.close(true); });
+    if (!RB.sheets.length) { RB.ui.tab = 'home'; window.scrollTo(0, 0); }
+  }
+  function reloadKeep() { try { if (RB.S.code) sessionStorage.setItem('rb.resume', '1'); } catch (e) {} location.reload(); }
   function resumed() {
     document.documentElement.classList.remove('bg');
     var away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
     if (!app.firstChild) { reloadKeep(); return; }
-    if (away >= AWAY_MS && RB.S.code && !activeInput(document.getElementById('view'))) { shellKey = ''; RB.render(); }
+    if (away >= AWAY_MS && RB.S.code && !activeInput(document.getElementById('view'))) { goHome(); shellKey = ''; RB.render(); }
     else { app.style.display = 'none'; void app.offsetHeight; app.style.display = ''; }
     var drawn = false;
     requestAnimationFrame(function () { drawn = true; });
@@ -363,7 +369,7 @@
     /* la schermata di accesso è sempre la pagina iniziale; con una sessione salvata si può riprenderla con un tocco */
     /* ricaricata da sola al ritorno dallo sfondo: riprende subito, senza passare dall'accesso */
     var back = null; try { back = sessionStorage.getItem('rb.resume'); sessionStorage.removeItem('rb.resume'); } catch (e) {}
-    if (back && RB.restore()) { RB.ui.tab = back; start(); return; }
+    if (back && RB.restore()) { RB.ui.tab = 'home'; start(); return; }
     var saved = null;
     try { if (localStorage.getItem('rb.code')) { var cd = JSON.parse(localStorage.getItem('rb.cache') || 'null'); saved = (cd && cd.ok && cd.me) ? cd.me : { first_name: '', last_name: '' }; } } catch (e) {}
     loginScreen('', saved);

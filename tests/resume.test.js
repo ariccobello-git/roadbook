@@ -41,12 +41,13 @@ function backend(ctx) {
 }
 
 /* simula l'uscita e il ritorno dell'app; "min" sono i minuti passati in secondo piano */
-const away = (page, min) => page.evaluate(m => {
+const away = (page, min, empty) => page.evaluate(([m, e]) => {
+  if (e) document.getElementById('app').innerHTML = '';
   const set = v => Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
   set(true); document.dispatchEvent(new Event('visibilitychange'));
   const now = Date.now.bind(Date), skip = m * 60000; Date.now = () => now() + skip;
   set(false); document.dispatchEvent(new Event('visibilitychange'));
-}, min);
+}, [min, !!empty]);
 
 async function run(devName, base) {
   const dev = pw.devices[devName] || {}, opts = Object.assign({}, dev);
@@ -66,23 +67,34 @@ async function run(devName, base) {
   const same = () => page.evaluate(() => window.__same === 1);
   try {
     await page.goto(base); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
-    assert(await page.evaluate(() => /6\.13\.0/.test(document.body.innerText) || window.RB.RELEASE === '6.13.0'), 'release 6.13.0'); ok('R0 release 6.13.0');
+    assert(await page.evaluate(() => /6\.13\.1/.test(document.body.innerText) || window.RB.RELEASE === '6.13.1'), 'release 6.13.1'); ok('R0 release 6.13.1');
 
-    /* A. pausa breve: niente ricostruzione, niente ricarica */
+    const onTab = () => page.evaluate(() => window.RB.ui.tab);
+    /* A. pausa breve: niente ricostruzione, niente ricarica, resta sulla scheda e sul foglio aperti */
+    await page.evaluate(() => { window.RB.ui.tab = 'quote'; window.RB.render(); window.RB.cardSheet(); }); await page.waitForSelector('.sheet.in #x-card');
     await mark(); await away(page, 1); await page.waitForTimeout(3000);
     assert(await same(), 'A pausa breve: pagina ricaricata');
-    assert(!(await rebuilt()), 'A pausa breve: schermata ricostruita'); ok('A pausa breve: resta com\'è');
+    assert(!(await rebuilt()), 'A pausa breve: schermata ricostruita');
+    assert.equal(await onTab(), 'quote', 'A pausa breve: scheda cambiata'); assert(await page.locator('.sheet.in #x-card').count() === 1, 'A pausa breve: foglio chiuso'); ok('A pausa breve: resta com\'è');
 
-    /* B. pausa lunga (5 min): la schermata si ricostruisce, senza ricaricare, e il contenuto c'è */
+    /* B. pausa lunga (5 min): la schermata si ricostruisce sulla Home, senza ricaricare; il foglio senza campi si chiude */
     await mark(); await away(page, 5); await page.waitForTimeout(3000);
     assert(await same(), 'B pausa lunga: pagina ricaricata');
     assert(await rebuilt(), 'B pausa lunga: schermata non ricostruita');
-    assert(await page.locator('.run, #nx').count() > 0, 'B pausa lunga: contenuto sparito'); ok('B pausa lunga: schermata ridisegnata');
+    assert.equal(await onTab(), 'home', 'B pausa lunga: non è sulla Home'); assert.equal(await page.locator('.sheet.in').count(), 0, 'B pausa lunga: foglio rimasto aperto');
+    assert(await page.locator('.run, #nx').count() > 0, 'B pausa lunga: contenuto sparito'); ok('B pausa lunga: torna alla Home');
 
-    /* C. app vuota al ritorno: si ricarica e riprende con il codice salvato */
-    await page.evaluate(() => { document.getElementById('app').innerHTML = ''; });
-    await Promise.all([page.waitForEvent('load'), away(page, 0)]);
-    await page.waitForSelector('.run, #nx', { timeout: 8000 }); ok('C app vuota: ricarica e riprende');
+    /* B2. pausa lunga con un modulo aperto: resta dove si stava scrivendo */
+    await page.evaluate(() => { window.RB.ui.tab = 'altro'; window.RB.render(); window.RB.sheet({ title: 'x', content: Object.assign(document.createElement('div'), { innerHTML: '<input id="b2-in">' }) }); });
+    await page.waitForSelector('.sheet.in #b2-in'); await away(page, 5); await page.waitForTimeout(1500);
+    assert.equal(await onTab(), 'altro', 'B2 modulo: scheda cambiata'); assert(await page.locator('.sheet.in #b2-in').count() === 1, 'B2 modulo chiuso'); ok('B2 modulo aperto: resta lì');
+    await page.evaluate(() => window.RB.sheets.slice().forEach(s => s.close(true))); await page.waitForTimeout(400);
+
+    /* C. app vuota al ritorno: si ricarica e riprende con il codice salvato, sulla Home */
+    /* svuotamento e ritorno nella stessa chiamata: un render in coda non deve riempire di nuovo #app nel frattempo */
+    await page.evaluate(() => { window.RB.ui.tab = 'quote'; window.RB.render(); }); await page.waitForTimeout(500);
+    await Promise.all([page.waitForEvent('load'), away(page, 0, true)]);
+    await page.waitForSelector('.run, #nx', { timeout: 8000 }); assert.equal(await onTab(), 'home', 'C ricarica: non è sulla Home'); ok('C app vuota: ricarica e riprende dalla Home');
 
     /* parte 2 con service worker: sessione salvata, si apre la pagina d'accesso con «Continua come» (non servono dati dal server) */
     const ctx2 = await browser.newContext(Object.assign({}, opts, { locale: 'it-IT', timezoneId: 'Europe/Rome' }));
@@ -103,7 +115,7 @@ async function run(devName, base) {
     net.down = false; ok('E senza rete: aperta in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 
     /* F. rete buona: arriva la versione nuova del file, non la copia */
-    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.13.0'"), 'F file non aggiornato'));
+    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.13.1'"), 'F file non aggiornato'));
     ok('F rete buona: file dalla rete');
 
     assert.deepStrictEqual(errors, [], errors.join('\n'));
