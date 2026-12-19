@@ -67,7 +67,7 @@ async function run(devName, base) {
   const same = () => page.evaluate(() => window.__same === 1);
   try {
     await page.goto(base); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
-    assert(await page.evaluate(() => /6\.13\.1/.test(document.body.innerText) || window.RB.RELEASE === '6.13.1'), 'release 6.13.1'); ok('R0 release 6.13.1');
+    assert(await page.evaluate(() => /6\.13\.1/.test(document.body.innerText) || window.RB.RELEASE === '6.13.2'), 'release 6.13.2'); ok('R0 release 6.13.2');
 
     const onTab = () => page.evaluate(() => window.RB.ui.tab);
     /* A. pausa breve: niente ricostruzione, niente ricarica, resta sulla scheda e sul foglio aperti */
@@ -89,6 +89,12 @@ async function run(devName, base) {
     await page.waitForSelector('.sheet.in #b2-in'); await away(page, 5); await page.waitForTimeout(1500);
     assert.equal(await onTab(), 'altro', 'B2 modulo: scheda cambiata'); assert(await page.locator('.sheet.in #b2-in').count() === 1, 'B2 modulo chiuso'); ok('B2 modulo aperto: resta lì');
     await page.evaluate(() => window.RB.sheets.slice().forEach(s => s.close(true))); await page.waitForTimeout(400);
+
+    /* L. logout dalla scheda Profilo e nuovo accesso (anche con un altro utente): si parte dalla Home */
+    await page.evaluate(() => { window.RB.ui.tab = 'altro'; window.RB.render(); window.RB.logout(''); });
+    await page.waitForSelector('#code'); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
+    assert.equal(await onTab(), 'home', 'L nuovo accesso: non è sulla Home');
+    assert.equal(await page.evaluate(() => document.querySelector('.tab.on') && document.querySelector('.tab.on').getAttribute('data-tab')), 'home', 'L nuovo accesso: scheda evidenziata sbagliata'); ok('L logout e nuovo accesso: parte dalla Home');
 
     /* C. app vuota al ritorno: si ricarica e riprende con il codice salvato, sulla Home */
     /* svuotamento e ritorno nella stessa chiamata: un render in coda non deve riempire di nuovo #app nel frattempo */
@@ -115,7 +121,7 @@ async function run(devName, base) {
     net.down = false; ok('E senza rete: aperta in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 
     /* F. rete buona: arriva la versione nuova del file, non la copia */
-    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.13.1'"), 'F file non aggiornato'));
+    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.13.2'"), 'F file non aggiornato'));
     ok('F rete buona: file dalla rete');
 
     assert.deepStrictEqual(errors, [], errors.join('\n'));

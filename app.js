@@ -59,7 +59,9 @@
     setTimeout(function () { try { if (!RB.sheets.length && document.body.contains(code)) code.focus(); } catch (e) {} }, 300);
   }
 
+  /* ogni accesso (anche dopo un logout o con un altro utente) parte dalla Home */
   function start() {
+    RB.ui.tab = 'home'; window.scrollTo(0, 0);
     RB.render();
     RB.sync().then(function () { if (RB.S.code) { RB.render(); RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); if (!RB.tourSeen()) setTimeout(RB.tour, 600); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
   }
@@ -369,7 +371,7 @@
     /* la schermata di accesso è sempre la pagina iniziale; con una sessione salvata si può riprenderla con un tocco */
     /* ricaricata da sola al ritorno dallo sfondo: riprende subito, senza passare dall'accesso */
     var back = null; try { back = sessionStorage.getItem('rb.resume'); sessionStorage.removeItem('rb.resume'); } catch (e) {}
-    if (back && RB.restore()) { RB.ui.tab = 'home'; start(); return; }
+    if (back && RB.restore()) { start(); return; }
     var saved = null;
     try { if (localStorage.getItem('rb.code')) { var cd = JSON.parse(localStorage.getItem('rb.cache') || 'null'); saved = (cd && cd.ok && cd.me) ? cd.me : { first_name: '', last_name: '' }; } } catch (e) {}
     loginScreen('', saved);
