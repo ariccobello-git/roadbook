@@ -22,7 +22,7 @@ function backend(page, log, who) {
     signups: [{ run_id: ID(50), member_id: ID(2), status: 'si', passengers: 0 }, { run_id: ID(50), member_id: ID(1), status: 'si', passengers: 0 }, { run_id: ID(51), member_id: ID(2), status: 'si', passengers: 0 }, { run_id: ID(51), member_id: ID(1), status: 'si', passengers: 0 }] };
   if (!staff) st.runs = st.runs.filter(r => r.status !== 'bozza');
   const notices = [{ id: ID(80), created_at: iso(-DAY), title: 'Cena sociale', body: 'Venerdì alle 20 al ristorante.', pinned: true, expires_at: null, read_at: null, reads: 1 },
-    { id: ID(81), created_at: iso(-3 * DAY), title: 'Tessere 2027', body: 'Rinnovo entro gennaio.', pinned: false, expires_at: null, read_at: iso(-2 * DAY), reads: 2 }];
+    { id: ID(81), created_at: iso(-3 * DAY), title: 'Tessere 2027', body: 'Rinnovo entro gennaio.', pinned: false, expires_at: null, read_at: iso(-2 * DAY), reads: 2, audience: 'dir', board: true }];
   page.route('**/rest/v1/rpc/**', async route => {
     const fn = route.request().url().split('/rpc/')[1], body = JSON.parse(route.request().postData() || '{}');
     log.push({ fn, body });
@@ -124,6 +124,7 @@ async function run(devName) {
   /* C. Chi ha letto: in Altro → Avvisi «letto da N su M» e l'elenco con l'ora */
   await page.evaluate(() => RB.noticesManage()); await page.waitForSelector('.sheet.in .nt-rd');
   assert(/letto da 2 su 2/.test(await page.locator('.sheet.in .list').last().innerText()), 'C1 contatore');
+  assert.equal(await page.locator('.sheet.in .nt-rd').count(), 1, 'C1 contatore anche sugli avvisi a tutti (6.14.0: solo Direttivo)');
   await page.locator('.sheet.in .nt-rd').first().click(); await page.waitForSelector('#nt-reads .kpis');
   const rd = await page.locator('#nt-reads').innerText(); assert(/Rossi Mario/.test(rd) && /Verdi Laura/.test(rd) && /Non ancora letto/.test(rd), 'C1 elenco ' + rd);
   await page.keyboard.press('Escape'); await page.waitForTimeout(350); await page.keyboard.press('Escape'); await page.waitForTimeout(400); ok('C1 tracciamento letture per chi gestisce gli avvisi');

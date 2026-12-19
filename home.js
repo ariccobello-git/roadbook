@@ -111,27 +111,59 @@
   function localRead() { try { return JSON.parse(localStorage.getItem(rkey()) || '{}') || {}; } catch (e) { return {}; } }
   RB.noticeIsRead = function (n) { return !!(n.read_at || localRead()[n.id]); };
   RB.noticesUnread = function () { return (RB.notices.items || []).filter(function (n) { return !RB.noticeIsRead(n); }).length; };
+  /* colore per destinatario (6.14.0): arancio = al Direttivo, verde = a tutti gli altri; l'etichetta lo dice anche a parole */
+  RB.noticeAud = function (n) { return n.board ? t('aud_dir') : n.audience === 'soci' ? t('aud_soci') : n.audience === 'custom' ? t('nt_aud_custom') : t('aud_all'); };
+  RB.noticeExpired = function (n) { return !!(n.expires_at && new Date(n.expires_at) <= new Date()); };
   RB.noticeOpen = function (n) {
-    var box = h('div', { class: 'nt-read', id: 'nt-read' }, n.pinned ? RB.chip(t('nt_pinned'), 'acc') : null, n.body ? h('p', null, n.body) : null,
-      h('p', { class: 'sm' }, RB.fmt.full(n.created_at) + (n.expires_at ? ' · ' + t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : '')));
+    var first = !RB.noticeIsRead(n), at = n.read_at || new Date().toISOString();
+    /* solo per il Direttivo: chi legge sa che la lettura è registrata e vista da chi l'ha mandato */
+    var rc = n.board ? h('p', { class: 'nt-rc', id: 'nt-rc' }, RB.icon('check'), h('span', null, t('nt_read_on', RB.fmt.dayShort(at), RB.fmt.time(at)) + ' · ' + t('nt_read_seen'))) : null;
+    var box = h('div', { class: 'nt-read' + (n.board ? ' nt-b' : ' nt-a'), id: 'nt-read' },
+      h('div', { class: 'chips nt-chips' }, h('span', { class: 'nt-aud' }, RB.noticeAud(n)), n.pinned ? RB.chip(t('nt_pinned'), 'acc') : null, RB.noticeExpired(n) ? RB.chip(t('nt_expired')) : null),
+      n.body ? h('p', null, n.body) : null,
+      h('p', { class: 'sm' }, RB.fmt.full(n.created_at) + (n.expires_at && !RB.noticeExpired(n) ? ' · ' + t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : '')), rc);
     RB.sheet({ title: n.title, content: box, leftLabel: t('close') });
-    if (RB.noticeIsRead(n)) return;
+    if (!first) return;
     /* segnato subito sul dispositivo; il server registra chi l'ha letto e quando */
     var lr = localRead(); lr[n.id] = Date.now(); try { localStorage.setItem(rkey(), JSON.stringify(lr)); } catch (e) {}
     RB.rpc('rc_notice_read', { p_code: RB.S.code, p_id: n.id }).then(function (x) { if (x && x.ok) n.read_at = x.read_at; });
     RB.refresh();
   };
   function noticeRow(n) {
-    var unread = !RB.noticeIsRead(n);
-    return h('button', { type: 'button', class: 'notice' + (n.pinned ? ' pin' : '') + (unread ? ' unread' : ''), 'data-id': n.id, onclick: function () { RB.feel('tap'); RB.noticeOpen(n); } },
+    var unread = !RB.noticeIsRead(n), exp = RB.noticeExpired(n);
+    return h('button', { type: 'button', class: 'notice ' + (n.board ? 'nt-b' : 'nt-a') + (n.pinned ? ' pin' : '') + (unread ? ' unread' : '') + (exp ? ' exp' : ''), 'data-id': n.id, onclick: function () { RB.feel('tap'); RB.noticeOpen(n); } },
       unread ? h('i', { class: 'nt-dot', 'aria-label': t('nt_unread') }) : null,
-      h('b', null, (n.pinned ? '📌 ' : '') + n.title), n.body ? h('p', null, n.body) : null, h('small', null, RB.fmt.dayShort(n.created_at)));
+      h('b', null, (n.pinned ? '📌 ' : '') + n.title), n.body ? h('p', null, n.body) : null,
+      h('small', { class: 'nt-meta' }, h('span', { class: 'nt-aud' }, RB.noticeAud(n)), h('span', null, RB.fmt.dayShort(n.created_at)), exp ? h('span', null, t('nt_expired')) : null));
   }
-  RB.noticesAll = function () {
-    var box = h('div', { id: 'nt-all' }), ctl;
-    function draw() { RB.clear(box); var a = RB.notices.items || []; if (!a.length) box.appendChild(RB.empty('check', t('x2_n_none'), '')); a.forEach(function (n) { box.appendChild(noticeRow(n)); }); }
-    ctl = RB.sheet({ title: t('x2_notices'), content: box, full: true, leftLabel: t('close') });
-    ctl.refresh = draw; draw();
+  /* archivio: tutti gli avvisi ricevuti, anche scaduti, dal più recente; 30 per volta e ricerca sul server */
+  RB.noticesArchive = function () {
+    var items = [], more = false, q = '', seq = 0, busy = false, tmr = null;
+    var list = h('div', { id: 'nt-all' }), foot = h('div', { class: 'nt-foot' });
+    var search = h('input', { type: 'search', id: 'nt-q', placeholder: t('nt_search'), autocomplete: 'off', enterkeyhint: 'search', oninput: function () { clearTimeout(tmr); tmr = setTimeout(function () { q = search.value.trim(); load(false); }, 300); } });
+    var box = h('div', { id: 'nt-arch' }, h('div', { class: 'search nt-search' }, RB.icon('search'), search), list, foot);
+    function draw() {
+      RB.clear(list); RB.clear(foot);
+      if (!items.length) list.appendChild(busy ? RB.empty('clock', t('loading'), '') : RB.empty(q ? 'search' : 'check', q ? t('nt_no_match') : t('x2_n_none'), ''));
+      items.forEach(function (n) { list.appendChild(noticeRow(n)); });
+      if (more) foot.appendChild(h('button', { type: 'button', class: 'btn ghost', id: 'nt-more', disabled: busy ? '' : null, onclick: function () { load(true); } }, busy ? t('loading') : t('nt_more')));
+    }
+    function load(next) {
+      var my = ++seq, before = next && items.length ? items[items.length - 1].created_at : null;
+      busy = true; if (!next) { items = []; more = false; } draw();
+      return RB.rpc('rc_notice_archive', { p_code: RB.S.code, p_before: before, p_q: q || null }).then(function (r) {
+        if (my !== seq) return;
+        busy = false;
+        if (!r || !r.ok) {
+          /* senza rete: almeno gli avvisi in corso già scaricati */
+          if (!next && !q) items = (RB.notices.items || []).slice();
+          draw(); RB.toast(RB.errMsg(r && r.error), 'err'); return;
+        }
+        items = (next ? items : []).concat(r.items || []); more = !!r.more; draw();
+      });
+    }
+    var ctl = RB.sheet({ title: t('nt_archive'), content: box, full: true, leftLabel: t('close') });
+    ctl.refresh = draw; load(false);
     return ctl;
   };
   /* chi ha letto un avviso e quando: per chi gestisce gli avvisi */
@@ -193,11 +225,12 @@
   }
   function noticesBox() {
     var a = RB.notices.items || [];
-    if (!a.length) return null;
     var un = RB.noticesUnread(), box = h('div', { id: 'notices' });
+    if (!a.length) box.appendChild(h('p', { class: 'sm nt-none' }, t('nt_none_now')));
     a.slice(0, 3).forEach(function (n) { box.appendChild(noticeRow(n)); });
-    if (a.length > 3) box.appendChild(h('button', { type: 'button', class: 'btn ghost', id: 'nt-more', onclick: function () { RB.noticesAll(); } }, t('nt_all', a.length)));
-    return card('h-notices', t('x2_notices'), un ? RB.chip(t('nt_unread_n', un), 'er') : null, box);
+    /* l'archivio si apre sempre da qui, anche quando non ci sono avvisi in corso */
+    var all = h('button', { type: 'button', class: 'btn ghost sm2', id: 'h-nt-all', onclick: function () { RB.feel('tap'); RB.noticesArchive(); } }, t('nt_see_all'));
+    return card('h-notices', t('x2_notices'), h('span', { class: 'nt-hr' }, un ? RB.chip(t('nt_unread_n', un), 'er') : null, all), box);
   }
   function recentBox() {
     var a = RB.runs().filter(function (r) { return RBL.isPast(r) && r.status !== 'annullato' && r.status !== 'bozza'; }).sort(function (x, y) { return new Date(y.run_date) - new Date(x.run_date); }).slice(0, 3);

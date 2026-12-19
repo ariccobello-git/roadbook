@@ -836,6 +836,19 @@ input,select,textarea{min-height:44px}
 .notice.unread b{font-weight:800}
 .nt-dot{position:absolute;left:12px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--er)}
 .nt-read p{white-space:pre-wrap;font-size:17px;line-height:1.45}
+/* 6.14.0 avvisi: arancio = al Direttivo, verde = a tutti; etichetta sempre scritta, il colore non è l'unico segnale */
+.notice.nt-a{border-left:5px solid var(--ok)}.notice.nt-b{border-left:5px solid var(--wa)}
+.nt-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px}
+.nt-aud{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--tx)}
+.nt-aud::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}.nt-b .nt-aud::before{background:var(--wa)}
+.nt-chips{margin:0 0 10px;align-items:center}.nt-chips .nt-aud{font-size:15px;margin-right:4px}
+.nt-rc{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(230,138,0,.13);font-size:14.5px;line-height:1.35}
+.nt-rc .ic{width:18px;height:18px;flex:none;color:var(--wa)}
+.nt-hr{display:inline-flex;align-items:center;gap:6px}
+.nt-none{margin:0 0 6px}
+.nt-search{margin:0 0 12px}
+.nt-foot .btn{width:100%}
+.row.nt-mg{box-shadow:inset 4px 0 0 var(--ok)}.row.nt-mg.nt-b{box-shadow:inset 4px 0 0 var(--wa)}
 #nt-more{margin-top:0}
 /* bozze sul dispositivo */
 .dr-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:10px 0 4px;padding:12px 14px;border-radius:20px;background:rgba(230,138,0,.13);border:1px solid rgba(230,138,0,.35)}
