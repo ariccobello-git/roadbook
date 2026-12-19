@@ -128,7 +128,9 @@ async function run(devName) {
   /* N7. Nessun avviso in corso: il riquadro resta, con «Vedi tutti» */
   /* la Home si ridisegna solo senza finestre aperte: si aspetta che siano chiuse tutte (su CI lente l'animazione dura di più) */
   await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 });
-  st.cur.length = 0; await page.evaluate(() => RB.noticesLoad(true)); await page.waitForSelector('#h-notices .nt-none');
+  st.cur.length = 0; await page.evaluate(() => RB.noticesLoad(true).then(() => { RB.ui.tab = 'home'; RB.render(); }));
+  const st7 = await page.evaluate(() => ({ n: (RB.notices.items || []).length, sheets: document.querySelectorAll('.sheet.in').length, tab: RB.ui.tab, none: !!document.querySelector('#h-notices .nt-none') }));
+  assert(st7.none, 'N7 riquadro vuoto non mostrato ' + JSON.stringify(st7));
   assert(/Nessun avviso in corso/.test(await page.locator('#h-notices').innerText())); assert.equal(await page.locator('#h-nt-all').count(), 1);
   assert.equal(await page.locator('#home-dot').count(), 0); ok('N7 nessun avviso in corso: l\'archivio resta raggiungibile');
   await ctx.close();
