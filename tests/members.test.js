@@ -144,7 +144,10 @@ async function run(devName) {
   assert(/Sì/.test(await page.locator('#pr-only').innerText()) || await page.locator('#pr-only .sw.on').count() === 1, 'M4 preset Safety senza Solo Effettivi');
   await page.selectOption('#pr-from', 'road_captain'); await page.waitForTimeout(150);
   assert.equal(await page.locator('#pr-only .sw.on').count(), 0, 'M4 preset RC con Solo Effettivi');
-  const on = await page.$$eval('.sheet.in .perm', r => r.filter(x => x.querySelector('.sw.on')).length);
+  /* il foglio si ridisegna dopo la scelta del preset: su Safari lento 150 ms non bastano, si attende il conteggio (max 5 s) */
+  const cnt = () => page.$$eval('.sheet:has(#pr-from) .perm', r => r.filter(x => x.querySelector('.sw.on')).length);
+  await page.waitForFunction(() => [...document.querySelectorAll('.sheet:has(#pr-from) .perm')].filter(x => x.querySelector('.sw.on')).length === 7, null, { timeout: 5000 }).catch(() => {});
+  const on = await cnt();
   assert.equal(on, 7, 'M4 permessi dal preset RC: ' + on);
   await page.locator('.sheet.in .pass:has-text("Mostra nel Direttivo") .sw').last().click(); await page.waitForTimeout(150);
   assert.equal(await page.locator('#pr-only .sw').count(), 0, 'M4 Direttivo: Solo Effettivi deve essere fisso');
