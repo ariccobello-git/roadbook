@@ -7,8 +7,8 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8123/';
 const NATIVE = process.env.ENGINE === 'native';
 const ID = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const DEVICES = { 'iPhone SE': 'iPhone piccolo (320 px)', 'Pixel 7': 'Android telefono', 'Desktop Chrome': 'PC / Mac Chrome', 'Desktop Safari': 'Mac Safari', 'Desktop Firefox': 'PC Firefox' };
-const pad = n => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+/* «oggi» nello stesso fuso della pagina (Europe/Rome), non in quello del server di CI: tra le 23 e mezzanotte UTC erano giorni diversi */
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 
 function backend(page, log) {
   const RC = ['members_view', 'route_view', 'phones_view', 'personal_view', 'signups_manage', 'photos_moderate', 'emergency_manage'];
