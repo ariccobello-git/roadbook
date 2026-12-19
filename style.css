@@ -844,7 +844,8 @@ input,select,textarea{min-height:44px}
 .nt-chips{margin:0 0 10px;align-items:center}.nt-chips .nt-aud{font-size:15px;margin-right:4px}
 .nt-rc{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(230,138,0,.13);font-size:14.5px;line-height:1.35}
 .nt-rc .ic{width:18px;height:18px;flex:none;color:var(--wa)}
-.nt-hr{display:inline-flex;align-items:center;gap:6px}
+.nt-hr{display:inline-flex;align-items:center;gap:6px;flex:none}.nt-hr .btn,.nt-hr .chip{white-space:nowrap}
+@media (max-width:359px){#h-notices .hc-h{gap:6px}#h-notices .hc-h h2{letter-spacing:0}.nt-hr{gap:4px}.nt-hr .chip{padding:4px 7px;font-size:12px}.nt-hr .btn{padding-left:9px;padding-right:9px}}
 .nt-none{margin:0 0 6px}
 .nt-search{margin:0 0 12px}
 .nt-foot .btn{width:100%}
