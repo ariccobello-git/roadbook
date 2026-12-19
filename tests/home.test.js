@@ -136,7 +136,9 @@ async function run(devName) {
 
   /* E. Nuovo Run: si scrive, l'app si chiude (ricarica), la Home chiede di riprendere */
   await page.evaluate(() => RB.runForm(null)); await page.waitForSelector('#rf-title');
-  await page.fill('#rf-title', 'Giro delle Marche'); await page.fill('#rf-fee', '320'); await waitDrafts(page, 1);
+  await page.fill('#rf-title', 'Giro delle Marche'); await page.fill('#rf-fee', '320');
+  /* il salvataggio automatico può scattare dopo il titolo e prima della quota: si attende la bozza con entrambi (CI WebKit) */
+  await page.waitForFunction(() => { const l = RB.drafts.list(); return l.length === 1 && l[0].data && l[0].data.fee === '320'; }, null, { timeout: 5000 });
   let dl = await drafts(page); assert.equal(dl[0].kind, 'form'); assert.equal(dl[0].title, 'Giro delle Marche'); assert.equal(dl[0].data.fee, '320');
   await page.reload(); await login();
   await page.waitForSelector('#dr-banner'); assert(/Hai una bozza da finire/.test(await page.locator('#dr-banner').innerText()) && /Giro delle Marche/.test(await page.locator('#dr-banner').innerText()));
