@@ -120,12 +120,14 @@ async function run(devName) {
   assert.equal(await page.locator('.sheet.in .nt-mg').count(), 3); assert.equal(await page.locator('.sheet.in .nt-rd').count(), 1, 'N5 contatore sugli avvisi a tutti');
   const mg = await page.locator('.sheet.in .nt-mg.nt-b').innerText(); assert(/Direttivo/.test(mg) && /letto da 1 su 2/.test(mg), 'N5 ' + mg);
   assert(!/letto da/.test(await page.locator('.sheet.in .nt-mg.nt-a').first().innerText()), 'N5 contatore su un avviso a tutti');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400); ok('N5 letture visibili solo sugli avvisi al Direttivo');
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 }); ok('N5 letture visibili solo sugli avvisi al Direttivo');
   /* N6. Senza rete l'archivio mostra almeno quelli in corso e un messaggio */
   st.offline = true; await page.click('#h-nt-all'); await page.waitForSelector('.toast');
   await page.waitForFunction(() => document.querySelectorAll('#nt-all .notice').length === 3, null, { timeout: 5000 }); await close(page, '#nt-arch');
   st.offline = false; ok('N6 archivio senza rete: avvisi in corso e messaggio');
   /* N7. Nessun avviso in corso: il riquadro resta, con «Vedi tutti» */
+  /* la Home si ridisegna solo senza finestre aperte: si aspetta che siano chiuse tutte (su CI lente l'animazione dura di più) */
+  await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 });
   st.cur.length = 0; await page.evaluate(() => RB.noticesLoad(true)); await page.waitForSelector('#h-notices .nt-none');
   assert(/Nessun avviso in corso/.test(await page.locator('#h-notices').innerText())); assert.equal(await page.locator('#h-nt-all').count(), 1);
   assert.equal(await page.locator('#home-dot').count(), 0); ok('N7 nessun avviso in corso: l\'archivio resta raggiungibile');
