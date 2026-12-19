@@ -18,8 +18,9 @@ function mk(who, started, multi, sign) {
     started_at: started ? new Date(Date.now() - 10 * 60000).toISOString() : null, started_by: started ? ID(1) : null, started_day: started ? 1 : null, day_starts: {}, formation: [], formation_published: false };
   if (multi) {
     /* Run di 3 giorni partito ieri: il giorno 2 parte tra 10 minuti (orario scelto) */
-    const d2 = new Date(Date.now() + 10 * 60000), p = n => String(n).padStart(2, '0');
-    Object.assign(run, { days: 3, run_date: new Date(Date.now() - 24 * 3600000).toISOString(), started_at: new Date(Date.now() - 24 * 3600000).toISOString(), started_by: ID(1), started_day: 1, day_starts: { '2': p(d2.getHours()) + ':' + p(d2.getMinutes()) } });
+    /* orario nel fuso della pagina (Europe/Rome), non in quello del server di CI: verso mezzanotte erano giorni diversi */
+    const d2 = new Date(Date.now() + 10 * 60000);
+    Object.assign(run, { days: 3, run_date: new Date(Date.now() - 24 * 3600000).toISOString(), started_at: new Date(Date.now() - 24 * 3600000).toISOString(), started_by: ID(1), started_day: 1, day_starts: { '2': d2.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) } });
   }
   const perms = who === 'dir' ? ['members_view', 'phones_view', 'route_view', 'runs_edit', 'formation_edit', 'signups_manage'] : ['members_view'];
   const signups = [];
