@@ -41,12 +41,13 @@ function backend(ctx) {
 }
 
 /* simula l'uscita e il ritorno dell'app; "min" sono i minuti passati in secondo piano */
-const away = (page, min) => page.evaluate(m => {
+const away = (page, min, empty) => page.evaluate(([m, e]) => {
+  if (e) document.getElementById('app').innerHTML = '';
   const set = v => Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
   set(true); document.dispatchEvent(new Event('visibilitychange'));
   const now = Date.now.bind(Date), skip = m * 60000; Date.now = () => now() + skip;
   set(false); document.dispatchEvent(new Event('visibilitychange'));
-}, min);
+}, [min, !!empty]);
 
 async function run(devName, base) {
   const dev = pw.devices[devName] || {}, opts = Object.assign({}, dev);
@@ -90,8 +91,9 @@ async function run(devName, base) {
     await page.evaluate(() => window.RB.sheets.slice().forEach(s => s.close(true))); await page.waitForTimeout(400);
 
     /* C. app vuota al ritorno: si ricarica e riprende con il codice salvato, sulla Home */
-    await page.evaluate(() => { window.RB.ui.tab = 'quote'; window.RB.render(); document.getElementById('app').innerHTML = ''; });
-    await Promise.all([page.waitForEvent('load'), away(page, 0)]);
+    /* svuotamento e ritorno nella stessa chiamata: un render in coda non deve riempire di nuovo #app nel frattempo */
+    await page.evaluate(() => { window.RB.ui.tab = 'quote'; window.RB.render(); }); await page.waitForTimeout(500);
+    await Promise.all([page.waitForEvent('load'), away(page, 0, true)]);
     await page.waitForSelector('.run, #nx', { timeout: 8000 }); assert.equal(await onTab(), 'home', 'C ricarica: non è sulla Home'); ok('C app vuota: ricarica e riprende dalla Home');
 
     /* parte 2 con service worker: sessione salvata, si apre la pagina d'accesso con «Continua come» (non servono dati dal server) */
