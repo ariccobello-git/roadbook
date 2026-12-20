@@ -78,8 +78,8 @@
     var sig = d.members.filter(function (m) { return m.has_photo; }).map(function (m) { return m.id; }).sort().join(',');
     if (!force && sig === RB.S.photosSig && Date.now() - RB.S.photosAt < 180000) return;
     RB.S.photosSig = sig; RB.S.photosAt = Date.now();
-    if (!sig) { RB.S.photos = {}; emit('photos'); return; }
-    RB.rpc('rc_photos', { p_code: RB.S.code }).then(function (r) { if (r.ok) { RB.S.photos = r.photos || {}; emit('photos'); } });
+    if (!sig) { if (Object.keys(RB.S.photos || {}).length) { RB.S.photos = {}; emit('photos'); } return; }
+    RB.rpc('rc_photos', { p_code: RB.S.code }).then(function (r) { if (r.ok) { var p = r.photos || {}; if (JSON.stringify(p) === JSON.stringify(RB.S.photos)) return; RB.S.photos = p; emit('photos'); } });
   }
   RB.refreshPhotos = function () { syncPhotos(true); };
   RB.startSync = function () {

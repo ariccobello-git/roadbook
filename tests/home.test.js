@@ -107,6 +107,17 @@ async function run(devName) {
   await page.evaluate(t => document.documentElement.setAttribute('data-th', t), th0); await noOverflow(page, 'filigrana'); ok('A3 logo del Chapter in filigrana appena percettibile, senza colore');
   const lg = await page.evaluate(() => { const c = getComputedStyle(document.getElementById('h-logo')); return { f: c.filter, op: +c.opacity }; });
   assert(/grayscale\(1\)/.test(lg.f), 'A3 logo piccolo ancora a colori ' + lg.f); assert(lg.op > 0 && lg.op <= 0.3, 'A3 logo piccolo troppo visibile ' + lg.op); ok('A3 logo piccolo del Chapter appena visibile, senza colori');
+  /* A4 (6.15.2). Niente lampi: entrando in una scheda le card compaiono con una sola dissolvenza; i ridisegni per dati nuovi
+     (all'avvio 4-5 in mezzo secondo) la proseguono senza farla ripartire da trasparente; a scheda già aperta non animano più */
+  const fl = await page.evaluate(() => new Promise(res => {
+    const op = () => { const v = document.getElementById('view'), e = v && v.children[2]; return e ? +getComputedStyle(e).opacity : -1; };
+    RB.ui.tab = 'altro'; RB.render(); RB.ui.tab = 'home'; RB.render();
+    const s = [], t0 = performance.now(); let n = 0;
+    (function f() { const t = performance.now() - t0; if (t > 120 * (n + 1) && n < 4) { n++; RB.render(); } s.push(op()); if (t < 900) requestAnimationFrame(f); else { RB.render(); res({ s, after: op() }); } })();
+  }));
+  assert(fl.s[0] < 0.6, 'A4 nessuna animazione entrando nella scheda ' + fl.s[0]);
+  assert(fl.s.every((x, i) => !i || x >= fl.s[i - 1] - 0.02), 'A4 la dissolvenza riparte a ogni ridisegno ' + fl.s.map(x => x.toFixed(2)).join(' '));
+  assert(fl.after > 0.98, 'A4 ridisegno a scheda aperta ancora animato ' + fl.after); ok('A4 avvio senza lampi: una sola dissolvenza anche con più ridisegni');
 
   /* B. Avvisi: uno non letto, pallino sulla scheda; aprendolo diventa letto e il server lo registra */
   assert.equal(await page.locator('#notices .notice.unread').count(), 1); assert.equal((await page.locator('#home-dot').innerText()).trim(), '1');

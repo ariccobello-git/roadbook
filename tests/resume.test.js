@@ -67,7 +67,7 @@ async function run(devName, base) {
   const same = () => page.evaluate(() => window.__same === 1);
   try {
     await page.goto(base); await page.fill('#code', 'ABCD2345'); await page.click('button.btn.pri'); await page.waitForSelector('.run, #nx');
-    assert(await page.evaluate(() => /6\.15\.1/.test(document.body.innerText) || window.RB.RELEASE === '6.15.1'), 'release 6.15.1'); ok('R0 release 6.15.1');
+    assert(await page.evaluate(() => /6\.15\.2/.test(document.body.innerText) || window.RB.RELEASE === '6.15.2'), 'release 6.15.2'); ok('R0 release 6.15.2');
 
     const onTab = () => page.evaluate(() => window.RB.ui.tab);
     /* A. pausa breve: niente ricostruzione, niente ricarica, resta sulla scheda e sul foglio aperti */
@@ -121,7 +121,7 @@ async function run(devName, base) {
     net.down = false; ok('E senza rete: aperta in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 
     /* F. rete buona: arriva la versione nuova del file, non la copia */
-    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.15.1'"), 'F file non aggiornato'));
+    await page.evaluate(() => fetch('ui.js', { cache: 'no-store' }).then(r => r.text())).then(t => assert(t.includes("RB.RELEASE = '6.15.2'"), 'F file non aggiornato'));
     ok('F rete buona: file dalla rete');
 
     assert.deepStrictEqual(errors, [], errors.join('\n'));
