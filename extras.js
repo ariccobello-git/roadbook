@@ -124,9 +124,10 @@
       if (!items.length) { body.appendChild(h('div', { class: 'empty' }, h('b', null, t('x2_n_none')))); return; }
       var l = h('div', { class: 'list', style: 'margin-top:12px' });
       items.forEach(function (n) {
-        var rd = n.reads != null ? t('nt_reads_n', n.reads, n.target || RB.notices.members) : '';
-        l.appendChild(RB.row({ title: n.title, sub: (n.expires_at ? t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : t('x2_n_always')) + (rd ? ' · ' + rd : ''), onclick: function () { edit(n); },
-          right: h('span', { class: 'nt-acts' }, n.reads != null ? h('button', { type: 'button', class: 'btn ghost sm2 nt-rd', 'aria-label': t('nt_reads_t'), onclick: function (e) { e.stopPropagation(); RB.noticeReads(n); } }, RB.icon('check')) : null, h('button', { type: 'button', class: 'btn ghost sm2 nt-wa', 'aria-label': t('wa_send'), onclick: function (e) { e.stopPropagation(); RB.waSend(RB.noticeText(n)); } }, RB.icon('chat')), h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.ask({ title: t('x2_n_del'), msg: n.title, ok: t('delete'), danger: true }).then(function (y) { if (y) RB.write('rc_notice_delete', { p_id: n.id }).then(function () { RB.noticesLoad(true).then(draw); }); }); } }, RB.icon('x'))) }));
+        /* le letture contano solo per gli avvisi al Direttivo (6.14.0): sugli avvisi a tutti niente contatore */
+        var rk = n.board && n.reads != null, rd = rk ? t('nt_reads_n', n.reads, n.target || RB.notices.members) : '';
+        l.appendChild(RB.row({ cls: 'nt-mg ' + (n.board ? 'nt-b' : 'nt-a'), title: n.title, sub: RB.noticeAud(n) + ' · ' + (n.expires_at ? t('x2_n_until', RB.fmt.dayShort(n.expires_at)) : t('x2_n_always')) + (rd ? ' · ' + rd : ''), onclick: function () { edit(n); },
+          right: h('span', { class: 'nt-acts' }, rk ? h('button', { type: 'button', class: 'btn ghost sm2 nt-rd', 'aria-label': t('nt_reads_t'), onclick: function (e) { e.stopPropagation(); RB.noticeReads(n); } }, RB.icon('check')) : null, h('button', { type: 'button', class: 'btn ghost sm2 nt-wa', 'aria-label': t('wa_send'), onclick: function (e) { e.stopPropagation(); RB.waSend(RB.noticeText(n)); } }, RB.icon('chat')), h('button', { type: 'button', class: 'btn ghost sm2', 'aria-label': t('delete'), onclick: function (e) { e.stopPropagation(); RB.ask({ title: t('x2_n_del'), msg: n.title, ok: t('delete'), danger: true }).then(function (y) { if (y) RB.write('rc_notice_delete', { p_id: n.id }).then(function () { RB.noticesLoad(true).then(draw); }); }); } }, RB.icon('x'))) }));
       });
       body.appendChild(l);
     }
