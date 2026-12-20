@@ -39,7 +39,9 @@ a{color:var(--acc-t);text-decoration:none}
 .view{flex:1;padding:max(14px,env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto;animation:vin .35s var(--sp)}
 @keyframes vin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes up{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
-.view>*{animation:up .55s var(--sp) both}.view>*:nth-child(2){animation-delay:.04s}.view>*:nth-child(3){animation-delay:.08s}.view>*:nth-child(4){animation-delay:.12s}.view>*:nth-child(n+5){animation-delay:.16s}
+/* --ae: tempo già trascorso dall'ingresso nella scheda; i ridisegni per dati nuovi proseguono l'animazione invece di rifarla (6.15.2) */
+.view>*{animation:up .55s var(--sp) both;animation-delay:calc(var(--d,0s) - var(--ae,0s))}.view>*:nth-child(2){--d:.04s}.view>*:nth-child(3){--d:.08s}.view>*:nth-child(4){--d:.12s}.view>*:nth-child(n+5){--d:.16s}
+.view .run,.view .oc,.view .gauge i,.view .xbar i,.view .nx{animation-delay:calc(0s - var(--ae,0s))}.view .tile{animation-delay:calc(var(--td,0s) - var(--ae,0s))}
 @media(prefers-reduced-motion:reduce){*:not(.wxs):not(.wxs *),*:not(.wxs):not(.wxs *):before{animation:none!important;transition:none!important}}
 .tabs{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100% - 16px),560px);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:1px;padding:5px;border-radius:99px;background:var(--glass);backdrop-filter:saturate(200%) blur(28px);-webkit-backdrop-filter:saturate(200%) blur(28px);border:1px solid var(--gb);box-shadow:var(--sh);z-index:20}
 .tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px;font-size:10.5px;font-weight:600;color:var(--mu);border-radius:99px;position:relative;transition:color .2s,transform .2s var(--sp)}
@@ -530,7 +532,7 @@ html.bg *,html.bg *:before,html.bg *:after{animation-play-state:paused!important
 #mt-tiles{margin:10px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--glass);border:1px solid rgba(255,255,255,.45);box-shadow:var(--sh);border-radius:22px;padding:14px 8px;text-align:center;animation:tileIn .5s cubic-bezier(.2,.8,.2,1) both}
-.tile:nth-child(2){animation-delay:.07s}.tile:nth-child(3){animation-delay:.14s}
+.tile:nth-child(2){--td:.07s}.tile:nth-child(3){--td:.14s}
 .tile .ic{width:26px;height:26px;stroke:var(--acc,currentColor)}
 .tile b{display:block;font:800 24px ui-rounded,-apple-system,sans-serif;margin:4px 0 2px;letter-spacing:-.02em}
 .tile span{display:block;font-size:12.5px;color:var(--mu);line-height:1.25}

@@ -3,7 +3,7 @@
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, app = document.getElementById('app');
   var TABS = [['home', 'home', 'tab_home'], ['run', 'run', 'tab_run'], ['meteo', 'sun', 'tab_meteo'], ['soci', 'soci', 'tab_membri'], ['quote', 'quote', 'tab_quote'], ['report', 'chart', 'tab_report'], ['altro', 'altro', '']];
-  var lastSig = '', pending = false, installEvt = null, shellKey = '';
+  var lastSig = '', pending = false, installEvt = null, shellKey = '', animKey = '', animAt = 0;
   /* Soci e Direttivo servono solo a chi può vedere l'elenco dei soci */
   /* soci: 4 schede (Run, Meteo, Quote, Altro); Soci e Direttivo stanno in Altro → Il Chapter */
   function visibleTabs() { var simple = RB.simpleView(); return TABS.filter(function (x) { return x[0] === 'report' ? RB.can('reports_view') : ((x[0] !== 'soci' && x[0] !== 'dir') || (RB.can('members_view') && !simple)); }); }
@@ -63,7 +63,7 @@
   function start() {
     RB.ui.tab = 'home'; window.scrollTo(0, 0);
     RB.render();
-    RB.sync().then(function () { if (RB.S.code) { RB.render(); RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); if (!RB.tourSeen()) setTimeout(RB.tour, 600); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
+    RB.sync().then(function () { if (RB.S.code) { RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); if (!RB.tourSeen()) setTimeout(RB.tour, 600); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
   }
 
   /* ---------- struttura ---------- */
@@ -117,7 +117,8 @@
 
   RB.render = function () {
     if (!RB.S.code) { return; }
-    if (!document.getElementById('view') || shellKey !== visibleTabs().map(function (x) { return x[0]; }).join()) shell();
+    var built = !document.getElementById('view') || shellKey !== visibleTabs().map(function (x) { return x[0]; }).join();
+    if (built) shell();
     if (!visibleTabs().some(function (x) { return x[0] === RB.ui.tab; })) RB.ui.tab = 'home';
     var main = document.getElementById('view'), y = window.scrollY;
     document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === RB.ui.tab); var s = b.querySelector('span'); var x = TABS.filter(function (q) { return q[0] === b.getAttribute('data-tab'); })[0]; if (s && x) s.textContent = tabLabel(x); });
@@ -126,6 +127,11 @@
     if (ht && un && !dot) ht.appendChild(h('i', { class: 'dot', id: 'home-dot' }, String(un))); else if (dot && un) dot.textContent = String(un); else if (dot) dot.remove();
     if (ht) ht.setAttribute('aria-label', t('tab_home') + (un ? ' · ' + t('nt_unread_n', un) : ''));
     var bl = document.getElementById('brand-logo'); if (bl) bl.src = RB.logoSrc();
+    /* animazione d'ingresso solo entrando in una scheda (6.15.2): i ridisegni per dati nuovi la proseguono da dove è arrivata,
+       senza farla ripartire (all'avvio la Home si ridisegnava 4-5 volte e le card lampeggiavano) */
+    var ak = RB.ui.tab + (RB.S.d ? '' : '-');
+    if (built || ak !== animKey) { animKey = ak; animAt = Date.now(); }
+    main.style.setProperty('--ae', Math.min(Date.now() - animAt, 9999) + 'ms');
     RB.clear(main);
     if (!RB.S.d) { main.appendChild(h('div', { class: 'empty' }, RB.icon('clock'), h('b', null, t('loading')))); return; }
     if (RB.S.me) main.appendChild(h('div', { class: 'whobar' }, h('button', { type: 'button', class: 'who', id: 'who', 'aria-label': t('profile_in_use'), onclick: function () { if (RB.ui.tab !== 'altro') { RB.ui.tab = 'altro'; RB.feel('tap'); window.scrollTo(0, 0); RB.render(); } } },
