@@ -98,7 +98,10 @@
     var c2 = RB.sheet({ title: n ? t('x2_n_edit') : t('x2_n_new'), leftLabel: t('cancel'), right: { label: t('save'), fn: function (cc) {
       var v = (RB.val('nt-t') || '').trim(); if (!v) { RB.toast(t('e_dati_mancanti'), 'err'); return; } var bv = document.getElementById('nt-b').value;
       if (aud !== 'all' && !selIds.length) { RB.toast(t('aud_no_sel'), 'err'); return; }
-      var saveAud = aud, saveRcp = aud === 'all' ? null : selIds.slice();
+      /* preset con tutto il gruppo spuntato = null (vale anche per chi entra dopo); se qualcuno è stato tolto si salva la lista (6.15.1) */
+      var grp = aud === 'all' || aud === 'custom' ? null : audMembers(aud).map(function (m) { return m.id; });
+      var full = grp && grp.length === selIds.length && grp.every(function (id) { return selIds.indexOf(id) >= 0; });
+      var saveAud = aud, saveRcp = aud === 'all' || full ? null : selIds.slice();
       RB.act(cc.right, function () { return RB.write('rc_notice_save', { p_id: n ? n.id : null, p_title: v, p_body: bv, p_pinned: pin, p_days: parseInt(RB.val('nt-d'), 10) || null, p_audience: saveAud, p_recipients: saveRcp }); }, t('saved')).then(function (x) {
         if (x && x.ok) { auto.done(); cc.close(true); RB.noticesLoad(true).then(function () { if (after) after(); }); if (!n) askWa({ title: v, body: bv }); }
       });
