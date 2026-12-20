@@ -145,13 +145,26 @@ async function run(devName) {
   await page.waitForFunction(() => !document.querySelector('.sheet.in #nt-t'), null, { timeout: 5000 });
   /* dopo un avviso nuovo l'app chiede se mandarlo su WhatsApp: si chiude senza inviare */
   await page.waitForSelector('.sheet.in .ask'); await page.keyboard.press('Escape');
-  const sv8 = log.filter(l => l.fn === 'rc_notice_save').pop().body; assert.equal(sv8.p_audience, 'org'); assert.equal(sv8.p_recipients.length, 1);
+  const sv8 = log.filter(l => l.fn === 'rc_notice_save').pop().body; assert.equal(sv8.p_audience, 'org'); assert.equal(sv8.p_recipients, null, 'N8 gruppo intero = lista vuota (vale anche per chi entra dopo)');
   st.cur.push({ id: ID(950), created_at: new Date().toISOString(), title: 'Briefing staff', body: null, pinned: false, expires_at: null, read_at: null, audience: 'org', board: false, reads: 0, target: 1 });
   await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 });
   await page.evaluate(() => RB.noticesLoad(true).then(() => RB.render())); await page.waitForSelector('#notices .notice[data-id="' + ID(950) + '"]');
   assert.equal(await page.locator('#notices .notice[data-id="' + ID(950) + '"] .nt-aud').innerText(), 'Organizzazione');
   assert(await page.locator('#notices .notice[data-id="' + ID(950) + '"]').evaluate(e => e.classList.contains('nt-a')), 'N8 Organizzazione non verde');
   ok('N8 destinatario Organizzazione');
+  /* N9 (6.15.1). Preset con una persona tolta: si salva la lista delle sole persone spuntate, non tutto il gruppo */
+  await page.evaluate(id => { const v = RB.members().find(m => m.last_name === 'Verdi'); RB.S.d.members.push(Object.assign({}, v, { id, first_name: 'Anna', last_name: 'Bianchi' })); }, ID(77));
+  await page.evaluate(() => RB.noticeEdit(null)); await page.waitForSelector('.sheet.in:has(#nt-t) .aud-chips');
+  await page.locator('.sheet.in .aud-chip', { hasText: 'Organizzazione' }).click(); await page.waitForSelector('.sheet.in .aud-list');
+  assert(/Visibile a 2 persone/.test(await page.locator('.sheet.in #aud-cnt').innerText()), 'N9 conteggio ' + await page.locator('.sheet.in #aud-cnt').innerText());
+  await page.locator('.sheet.in #aud-list .aud-row', { hasText: 'Bianchi' }).click();
+  assert(/Visibile a 1 persone/.test(await page.locator('.sheet.in #aud-cnt').innerText()), 'N9 conteggio dopo la spunta tolta');
+  await page.fill('.sheet.in #nt-t', 'Solo Laura'); await page.locator('.sheet.in:has(#nt-t) .sb.r').click();
+  await page.waitForSelector('.sheet.in .ask'); await page.keyboard.press('Escape');
+  const sv9 = log.filter(l => l.fn === 'rc_notice_save').pop().body;
+  assert.equal(sv9.p_audience, 'org'); assert.equal(sv9.p_recipients.length, 1, 'N9 lista'); assert.notEqual(sv9.p_recipients[0], ID(77), 'N9 la persona tolta è nella lista');
+  await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 });
+  ok('N9 preset con una persona tolta');
   await ctx.close();
 
   /* ---------- socio: stessa Home, niente letture altrui ---------- */
