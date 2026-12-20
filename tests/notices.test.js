@@ -67,12 +67,12 @@ async function run(devName) {
     assert(w.sw <= w.cw + 1, `${devName} ${label}: scroll orizzontale ${JSON.stringify(w)}`);
   }
   const close = async (page, sel) => { await page.keyboard.press('Escape'); await page.waitForFunction(s => !document.querySelector('.sheet.in ' + s), sel, { timeout: 4000 }); };
-  /* colore del bordo sinistro di un avviso e valori delle variabili --ok / --wa del tema */
+  /* 6.15.0 (proposta C): bordo e sfondo tenui del colore del destinatario; nessun bordo blu (accento) */
   const colors = page => page.evaluate(() => {
     const probe = c => { const e = document.createElement('i'); e.style.color = 'var(' + c + ')'; document.body.appendChild(e); const v = getComputedStyle(e).color; e.remove(); return v; };
-    const left = id => { const e = document.querySelector('#notices .notice[data-id="' + id + '"]'); return e && getComputedStyle(e).borderLeftColor; };
+    const left = id => { const e = document.querySelector('#notices .notice[data-id="' + id + '"]'), c = e && getComputedStyle(e); return c && [c.borderTopColor, c.borderLeftColor, c.borderLeftWidth, c.backgroundImage].join(' | '); };
     const ids = Array.from(document.querySelectorAll('#notices .notice')).map(e => e.dataset.id);
-    return { ok: probe('--ok'), wa: probe('--wa'), b: left(ids[0]), a: left(ids[1]), s: left(ids[2]), lw: getComputedStyle(document.querySelector('#notices .notice')).borderLeftWidth,
+    return { ok: probe('--ok'), wa: probe('--wa'), b: left(ids[0]), a: left(ids[1]), s: left(ids[2]), acc: probe('--acc'),
       labels: Array.from(document.querySelectorAll('#notices .nt-aud')).map(e => e.textContent) };
   });
 
@@ -80,9 +80,11 @@ async function run(devName) {
   for (const scheme of ['light', 'dark']) {
     const { ctx, page } = await open('staff', scheme);
     const c = await colors(page);
-    assert.equal(c.b, c.wa, `N1 ${scheme} Direttivo non arancio ${JSON.stringify(c)}`); assert.equal(c.a, c.ok, `N1 ${scheme} tutti non verde`); assert.equal(c.s, c.ok, `N1 ${scheme} soci non verde`);
-    assert.equal(c.lw, '5px'); assert.deepStrictEqual(c.labels, ['Direttivo', 'Tutti', 'Solo soci'], 'N1 etichette');
-    await noOverflow(page, 'home ' + scheme); ok('N1 colori ' + scheme + ': arancio Direttivo, verde tutti, etichetta scritta');
+    const OR = 'rgba(230, 138, 0, 0.38)', GR = 'rgba(47, 180, 85, 0.32)';
+    assert(c.b.startsWith(OR + ' | ' + OR + ' | 1px') && /rgba\(230, 138, 0, 0\.13\)/.test(c.b), `N1 ${scheme} Direttivo non arancio ${JSON.stringify(c)}`);
+    assert(c.a.startsWith(GR + ' | ' + GR + ' | 1px') && /rgba\(47, 180, 85, 0\.11\)/.test(c.a), `N1 ${scheme} tutti non verde ${c.a}`); assert(c.s.startsWith(GR), `N1 ${scheme} soci non verde`);
+    assert(![c.a, c.b, c.s].some(x => x.includes(c.acc)), 'N1 bordo blu (accento) ancora presente'); assert.deepStrictEqual(c.labels, ['Direttivo', 'Tutti', 'Solo soci'], 'N1 etichette');
+    await noOverflow(page, 'home ' + scheme); ok('N1 colori ' + scheme + ': card tenue arancio Direttivo, verde tutti, etichetta scritta, niente bordo blu');
     await ctx.close();
   }
   let { ctx, page, log, st } = await open('staff');
@@ -133,6 +135,23 @@ async function run(devName) {
   assert(st7.none, 'N7 riquadro vuoto non mostrato ' + JSON.stringify(st7));
   assert(/Nessun avviso in corso/.test(await page.locator('#h-notices').innerText())); assert.equal(await page.locator('#h-nt-all').count(), 1);
   assert.equal(await page.locator('#home-dot').count(), 0); ok('N7 nessun avviso in corso: l\'archivio resta raggiungibile');
+  /* N8 (6.15.0). Destinatario «Organizzazione»: tutti tranne i semplici soci (qui 1 su 2), salvato come 'org', etichetta in Home */
+  await page.evaluate(() => RB.noticeEdit(null)); await page.waitForSelector('.sheet:has(#nt-t) .aud-chips');
+  assert.deepStrictEqual(await page.$$eval('.aud-chip', x => x.map(e => e.textContent)), ['Tutti', 'Organizzazione', 'Direttivo', 'Solo soci', 'Scegli'], 'N8 chip');
+  await page.locator('.aud-chip', { hasText: 'Organizzazione' }).click(); await page.waitForSelector('.aud-list');
+  assert(/Visibile a 1 persone/.test(await page.locator('#aud-cnt').innerText()), 'N8 conteggio ' + await page.locator('#aud-cnt').innerText());
+  assert(/Verdi Laura/.test(await page.locator('#aud-list').innerText()) && !/Rossi Mario/.test(await page.locator('#aud-list').innerText()), 'N8 lista: solo chi non è socio');
+  await page.fill('#nt-t', 'Briefing staff'); await page.locator('.sheet:has(#nt-t) .sb.r').click();
+  await page.waitForFunction(() => !document.querySelector('.sheet.in #nt-t'), null, { timeout: 5000 });
+  /* dopo un avviso nuovo l'app chiede se mandarlo su WhatsApp: si chiude senza inviare */
+  await page.waitForSelector('.sheet.in .ask'); await page.keyboard.press('Escape');
+  const sv8 = log.filter(l => l.fn === 'rc_notice_save').pop().body; assert.equal(sv8.p_audience, 'org'); assert.equal(sv8.p_recipients.length, 1);
+  st.cur.push({ id: ID(950), created_at: new Date().toISOString(), title: 'Briefing staff', body: null, pinned: false, expires_at: null, read_at: null, audience: 'org', board: false, reads: 0, target: 1 });
+  await page.waitForFunction(() => !document.querySelector('.sheet.in'), null, { timeout: 5000 });
+  await page.evaluate(() => RB.noticesLoad(true).then(() => RB.render())); await page.waitForSelector('#notices .notice[data-id="' + ID(950) + '"]');
+  assert.equal(await page.locator('#notices .notice[data-id="' + ID(950) + '"] .nt-aud').innerText(), 'Organizzazione');
+  assert(await page.locator('#notices .notice[data-id="' + ID(950) + '"]').evaluate(e => e.classList.contains('nt-a')), 'N8 Organizzazione non verde');
+  ok('N8 destinatario Organizzazione');
   await ctx.close();
 
   /* ---------- socio: stessa Home, niente letture altrui ---------- */

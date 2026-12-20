@@ -541,8 +541,7 @@ html.bg *,html.bg *:before,html.bg *:after{animation-play-state:paused!important
 @media (prefers-reduced-motion:reduce){.tile,.gauge i{animation:none}}
 
 /* funzioni di secondo livello */
-.notice{background:var(--glass);border:1px solid var(--sep);border-radius:18px;padding:12px 14px;margin:0 0 10px;box-shadow:var(--sh)}
-.notice.pin{border-color:rgba(10,132,255,.45)}
+.notice{background:var(--gl);border:1px solid var(--gb);border-radius:24px;padding:14px 16px 14px 34px;margin:0 0 10px;box-shadow:var(--sh)}
 .notice b{display:block;font-size:16px}.notice p{margin:4px 0;white-space:pre-wrap;font-size:14.5px}.notice small{color:var(--mu)}
 .xcard{background:linear-gradient(135deg,#1c3b8a,#0a84ff);color:#fff;border-radius:26px;padding:18px;box-shadow:0 14px 34px rgba(10,80,200,.35)}
 .xc-top{display:flex;justify-content:space-between;font-weight:700;opacity:.9;margin-bottom:12px}
@@ -832,12 +831,13 @@ input,select,textarea{min-height:44px}
 .notice{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;transition:transform .2s var(--sp)}
 .notice:active{transform:scale(.98)}
 .notice p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.notice.unread{border-color:var(--acc);padding-left:30px}
 .notice.unread b{font-weight:800}
-.nt-dot{position:absolute;left:12px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--er)}
+.nt-dot{position:absolute;left:14px;top:20px;width:10px;height:10px;border-radius:50%;background:var(--er)}
 .nt-read p{white-space:pre-wrap;font-size:17px;line-height:1.45}
 /* 6.14.0 avvisi: arancio = al Direttivo, verde = a tutti; etichetta sempre scritta, il colore non è l'unico segnale */
-.notice.nt-a{border-left:5px solid var(--ok)}.notice.nt-b{border-left:5px solid var(--wa)}
+/* 6.15.0 (proposta C): card colorata tenue, verde = a tutti, arancio = al Direttivo */
+.notice.nt-a{background:linear-gradient(rgba(47,180,85,.11),rgba(47,180,85,.11)),var(--gl);border-color:rgba(47,180,85,.32)}
+.notice.nt-b{background:linear-gradient(rgba(230,138,0,.13),rgba(230,138,0,.13)),var(--gl);border-color:rgba(230,138,0,.38)}
 .nt-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px}
 .nt-aud{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--tx)}
 .nt-aud::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}.nt-b .nt-aud::before{background:var(--wa)}

@@ -183,7 +183,7 @@ async function run(devName) {
   await page.evaluate(() => RB.noticeEdit(null)); await page.waitForSelector('#nt-t'); await page.fill('#nt-t', 'Riunione direttivo');
   await page.waitForSelector('.aud-chips'); assert.equal(await page.locator('.aud-chip.sel').count(), 1, 'J1 un chip selezionato');
   assert(/Tutti/.test(await page.locator('.aud-chip.sel').innerText()), 'J1 default = Tutti');
-  await page.locator('.aud-chip').nth(1).click(); await page.waitForSelector('.aud-list');
+  await page.locator('.aud-chip', { hasText: 'Direttivo' }).click(); await page.waitForSelector('.aud-list');
   assert(/Direttivo/.test(await page.locator('.aud-chip.sel').innerText()), 'J1 chip Direttivo');
   const rows = await page.locator('.aud-row').count(); assert(rows >= 1, 'J1 lista membri visibile: ' + rows);
   assert(await page.locator('.aud-chk.on').count() >= 1, 'J1 almeno un membro selezionato');
@@ -198,7 +198,7 @@ async function run(devName) {
   assert.equal(await page.locator('.aud-chk.on').count(), before - 1, 'J2 deselezionato');
   ok('J2 deselezionare un membro');
   /* chip Scegli: parte vuoto */
-  await page.locator('.aud-chip').nth(3).click(); await page.waitForSelector('.aud-list'); await page.waitForTimeout(200);
+  await page.locator('.aud-chip', { hasText: 'Scegli' }).click(); await page.waitForSelector('.aud-list'); await page.waitForTimeout(200);
   assert.equal(await page.locator('.aud-chk.on').count(), 0, 'J3 Scegli vuoto');
   /* selezionare un membro */
   await page.locator('.aud-row').first().click(); await page.waitForTimeout(200);

@@ -26,12 +26,14 @@
   function activeMembers() { return RB.members().filter(function (m) { return m.active; }); }
   function audMembers(aud, sel) {
     var dk = dirKeys(), all = activeMembers();
+    /* Organizzazione = tutti tranne i semplici soci, come il filtro della scheda Membri (6.15.0) */
+    if (aud === 'org') return all.filter(function (m) { return m.title !== 'socio'; });
     if (aud === 'dir') return all.filter(function (m) { return !!dk[m.title]; });
     if (aud === 'soci') return all.filter(function (m) { return !dk[m.title]; });
     if (aud === 'custom') return sel ? all.filter(function (m) { return sel.indexOf(m.id) >= 0; }) : [];
     return all;
   }
-  function audLabel(aud) { return ({ all: 'aud_all', dir: 'aud_dir', soci: 'aud_soci', custom: 'aud_custom' })[aud] || 'aud_all'; }
+  function audLabel(aud) { return ({ all: 'aud_all', org: 'f_org', dir: 'aud_dir', soci: 'aud_soci', custom: 'aud_custom' })[aud] || 'aud_all'; }
   RB.noticeEdit = function (n, draft, after) {
     var dv = draft ? draft.data : null;
     if (dv && dv.id && !n) n = (RB.notices.items || []).filter(function (x) { return x.id === dv.id; })[0] || null;
@@ -50,7 +52,7 @@
     function drawAud() {
       RB.clear(audBox);
       var chips = h('div', { class: 'aud-chips' });
-      ['all', 'dir', 'soci', 'custom'].forEach(function (k) {
+      ['all', 'org', 'dir', 'soci', 'custom'].forEach(function (k) {
         chips.appendChild(h('button', { type: 'button', class: 'aud-chip' + (aud === k ? ' sel' : ''), onclick: function () { RB.feel('tap'); aud = k; initSel(); drawAud(); } }, t(audLabel(k))));
       });
       audBox.appendChild(chips);
@@ -63,6 +65,7 @@
           var dk = dirKeys(), all = activeMembers().sort(RB.byRank()), shown = 0;
           all.forEach(function (m) {
             var isDir = !!dk[m.title], on = selIds.indexOf(m.id) >= 0;
+            if (aud === 'org' && m.title === 'socio' && !on) return;
             if (aud === 'dir' && !isDir && !on) return;
             if (aud === 'soci' && isDir && !on) return;
             if (q && RB.fullName(m).toLowerCase().indexOf(q) < 0) return;
