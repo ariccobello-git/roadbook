@@ -112,7 +112,7 @@
   RB.noticeIsRead = function (n) { return !!(n.read_at || localRead()[n.id]); };
   RB.noticesUnread = function () { return (RB.notices.items || []).filter(function (n) { return !RB.noticeIsRead(n); }).length; };
   /* colore per destinatario (6.14.0): arancio = al Direttivo, verde = a tutti gli altri; l'etichetta lo dice anche a parole */
-  RB.noticeAud = function (n) { return n.board ? t('aud_dir') : n.audience === 'soci' ? t('aud_soci') : n.audience === 'custom' ? t('nt_aud_custom') : t('aud_all'); };
+  RB.noticeAud = function (n) { return n.board ? t('aud_dir') : n.audience === 'org' ? t('f_org') : n.audience === 'soci' ? t('aud_soci') : n.audience === 'custom' ? t('nt_aud_custom') : t('aud_all'); };
   RB.noticeExpired = function (n) { return !!(n.expires_at && new Date(n.expires_at) <= new Date()); };
   RB.noticeOpen = function (n) {
     var first = !RB.noticeIsRead(n), at = n.read_at || new Date().toISOString();
