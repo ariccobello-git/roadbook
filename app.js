@@ -219,6 +219,7 @@
       if (RB.can('settings_edit')) {
         sl.appendChild(RB.row({ lead: RB.icon('quote'), title: t('how_to_pay'), onclick: function () { RB.payInfoForm(); } }));
         sl.appendChild(RB.row({ lead: RB.icon('edit'), title: t('chapter_settings'), onclick: function () { chapterForm(); } }));
+        sl.appendChild(RB.row({ lead: RB.icon('moto'), title: t('fmt_title'), sub: t('fmt_sub'), id: 'fmt-open', onclick: function () { RB.formationTplSheet(); } }));
         sl.appendChild(RB.row({ lead: RB.icon('clock'), title: t('wx_every'), sub: t('wx_every_n', RB.wxInterval()), onclick: function () { wxIntervalForm(); } }));
       }
       sl.appendChild(RB.row({ lead: RB.icon('share'), title: t('share_app'), go: false, onclick: function () {
