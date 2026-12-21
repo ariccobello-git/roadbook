@@ -352,9 +352,15 @@
 
   /* formazione automatica: capofila, soci (i più nuovi davanti), safety distribuiti, scopa in coda.
      I Safety Officer iscritti sono sempre posti Safety; se mancano, fanno da safety fino a 2 officer/road captain liberi. */
-  L.autoFormation = function (people) {
-    var duty = [], regular = [], safetyOff = [], lead = null;
+  L.autoFormation = function (people, tpl) {
+    var duty = [], regular = [], safetyOff = [], lead = null, byId = {}, fixed = {};
+    /* formazione tipo del Chapter: chi è iscritto resta al suo posto; se manca, il posto si riempie come al solito */
+    tpl = tpl || {};
+    people.forEach(function (p) { byId[p.id] = p; });
+    function pick(id) { if (id && byId[id] && !fixed[id]) { fixed[id] = 1; return byId[id]; } return null; }
+    var tLead = pick(tpl.rc), tSide = pick(tpl.side), tScopa = pick(tpl.scopa), tSafe = (tpl.safety || []).map(pick).filter(Boolean);
     people.forEach(function (p) {
+      if (fixed[p.id]) return;
       if (p.title === 'safety') safetyOff.push(p);
       else if (p.title === 'head_road_captain' || p.title === 'road_captain' || p.title === 'officer') duty.push(p); else regular.push(p);
     });
@@ -362,8 +368,9 @@
     duty.sort(function (a, b) { return rank[a.title] - rank[b.title]; });
     var rcIdx = -1;
     for (var i = 0; i < duty.length; i++) if (duty[i].title !== 'officer') { rcIdx = i; break; }
-    if (rcIdx >= 0) lead = duty.splice(rcIdx, 1)[0];
-    var scopa = duty.length ? duty.pop() : null;
+    if (tLead) lead = tLead; else if (rcIdx >= 0) lead = duty.splice(rcIdx, 1)[0];
+    var scopa = tScopa || (duty.length ? duty.pop() : null);
+    safetyOff = tSafe.concat(safetyOff);
     var extra = Math.max(0, 2 - safetyOff.length), safeties = safetyOff.concat(duty.slice(0, extra));
     duty.slice(extra).forEach(function (p) { regular.push(p); });
     regular.sort(function (a, b) { return String(b.joined_on || '').localeCompare(String(a.joined_on || '')) || (a.order || 0) - (b.order || 0); });
@@ -375,6 +382,7 @@
       if (k < n) out.push({ kind: 'socio', member_id: mid[k].id });
     }
     res.push({ kind: 'road_captain', member_id: lead ? lead.id : null });
+    if (tpl.side) res.push({ kind: 'affianco', member_id: tSide ? tSide.id : null });
     out.forEach(function (x) { res.push(x); });
     res.push({ kind: 'scopa', member_id: scopa ? scopa.id : null });
     return res;
@@ -1223,8 +1231,26 @@
     }).sort(function (a, b) { return new Date(b.started_at) - new Date(a.started_at); })[0] || null;
   };
 
-  /* iscrizioni: chiuse dopo la data scelta dal direttivo; pieno se i posti non bastano per me (più l'eventuale passeggero) */
-  L.signupClosed = function (r, now) { var u = r && r.signup_until ? new Date(r.signup_until).getTime() : NaN; return isFinite(u) && (now == null ? Date.now() : now) > u; };
+  /* iscrizioni: chiuse dopo la scadenza scelta dal direttivo, altrimenti all'ora di ritrovo (come sul server) */
+  L.signupDeadline = function (r) { var u = r && r.signup_until ? new Date(r.signup_until).getTime() : NaN; return isFinite(u) ? u : r ? L.dayStart(r, 1) : NaN; };
+  L.signupClosed = function (r, now) { var u = L.signupDeadline(r); return isFinite(u) && (now == null ? Date.now() : now) > u; };
+  /* conto alla rovescia «Si riparte»: m:ss, oltre l'ora h:mm:ss; null quando è ora */
+  L.countdown = function (until, now) {
+    var ms = new Date(until).getTime() - (now == null ? Date.now() : now);
+    if (!isFinite(ms) || ms <= 0) return null;
+    var s = Math.ceil(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+    return (hh ? hh + ':' + (mm < 10 ? '0' : '') : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+  };
+  L.RESTART_MIN = [5, 10, 15, 20, 30];
+  /* «Alle ore HH:MM» del telefono → istante entro 3 ore (dopo mezzanotte vale il giorno dopo); null se non valido */
+  L.restartAt = function (hhmm, now) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim()), n = now == null ? Date.now() : now;
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    var d = new Date(n); d.setHours(+m[1], +m[2], 0, 0);
+    if (d.getTime() < n - 60000) d.setDate(d.getDate() + 1);
+    return d.getTime() - n > 3 * 3600000 ? null : d.getTime();
+  };
+  /* pieno se i posti non bastano per me (più l'eventuale passeggero) */
   L.isFull = function (r, signups, meId, pass) {
     if (!r || !r.max_participants) return false;
     var taken = (signups || []).filter(function (s) { return s.status === 'si' && s.member_id !== meId; }).reduce(function (a, s) { return a + 1 + (s.passengers || 0); }, 0);

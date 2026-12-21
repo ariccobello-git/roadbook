@@ -174,14 +174,16 @@
     var key = RBL.ackKey(r);
     if (old && old.getAttribute('data-key') === key) return;
     if (old) old.remove();
-    var by = RB.mem(r.started_by), ack = h('button', { type: 'button', class: 'btn pri sa-ok', id: 'start-ack', onclick: function () {
+    var by = RB.mem(r.started_by), boss = RBL.canStart(me, r), ack = h('button', { type: 'button', class: 'btn pri sa-ok', id: 'start-ack', onclick: function () {
       localAck[key] = 1; RB.feel('tap'); RB.sound('ok'); el.classList.remove('in');
+      /* partenza automatica: chi guida il gruppo accende qui la posizione che rileva le soste */
+      if (boss && RB.liveStart && !RB.liveOn(r.id) && RB.liveWindow(r)) RB.liveStart(r);
       setTimeout(function () { el.remove(); RB.startAlert(); }, 280);
       RB.write('rc_run_ack', { p_id: r.id }).then(function (x) { if (!x.ok) { delete localAck[key]; RB.toast(RB.errMsg(x.error), 'err'); RB.startAlert(); } });
     } }, RB.icon('check'), t('start_seen'));
     var el = h('div', { class: 'start-alert', id: 'start-alert', 'data-run': r.id, 'data-key': key, role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'sa-t' },
       h('div', { class: 'sa-card' }, h('span', { class: 'sa-ic' }, RB.icon('moto')), h('small', null, (RBL.runDays(r) > 1 ? t('day_n', r.started_day || 1) + ' · ' : '') + t('start_alert_k')), h('h2', { id: 'sa-t' }, r.title),
-        h('p', null, t('start_alert_at', RB.fmt.time(r.started_at)) + (by ? ' · ' + RB.fullName(by) : '')), ack));
+        h('p', null, t('start_alert_at', RB.fmt.time(r.started_at)) + (by ? ' · ' + RB.fullName(by) : '')), boss ? h('p', { class: 'sa-gps' }, t('start_q_gps')) : null, ack));
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('in'); ack.focus(); });
     RB.sound('open'); RB.haptic([200, 100, 200]);
@@ -192,10 +194,11 @@
   RB.halts = function (runId) { return ((RB.S.d && RB.S.d.halts) || []).filter(function (x) { return x.run_id === runId; }); };
   RB.openHalt = function (runId) { return RB.halts(runId).filter(function (x) { return !x.ended_at; })[0] || null; };
   function inProgress(r) { return r.status === 'programmato' && !!r.started_at && !isPast(r); }
-  RB.haltCall = function (r, min) {
+  /* min: minuti da adesso; at: istante scelto con «Alle ore…» */
+  RB.haltCall = function (r, min, at) {
     var p = RB.live && RB.live.lastPos;
-    return RB.write('rc_run_halt', { p_id: r.id, p_action: 'call', p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_min: min }).then(function (x) {
-      if (x.ok) { RB.toast(min ? t('halt_called', min) : t('halt_called_now')); RB.sound('ok'); if (!min && RB.haltSync) RB.haltSync(r.id, false); } else RB.toast(RB.errMsg(x.error), 'err');
+    return RB.write('rc_run_halt', { p_id: r.id, p_action: 'call', p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_min: at ? null : min, p_at: at ? new Date(at).toISOString() : null }).then(function (x) {
+      if (x.ok) { RB.toast(at ? t('halt_called_at', RB.fmt.time(at)) : min ? t('halt_called', min) : t('halt_called_now')); RB.sound('ok'); if (!min && !at && RB.haltSync) RB.haltSync(r.id, false); } else RB.toast(RB.errMsg(x.error), 'err');
       return x;
     });
   };
@@ -205,14 +208,35 @@
       if (x.ok) { RB.sound('ok'); if (RB.haltSync) RB.haltSync(r.id, true); } else RB.toast(RB.errMsg(x.error), 'err');
     });
   };
+  /* «Alle ore…»: orario scelto da chi guida la sosta, entro 3 ore */
+  function haltAtSheet(r) {
+    var inp = h('input', { type: 'time', id: 'halt-at-in', '.value': RB.localInput(new Date(Date.now() + 20 * 60000).toISOString()).slice(11, 16) }), ctl;
+    var box = h('div', { class: 'ask' }, h('div', { class: 'list' }, RB.field(t('halt_at_q'), inp)),
+      h('button', { type: 'button', class: 'btn pri', id: 'halt-at-ok', onclick: function () {
+        var at = RBL.restartAt(inp.value);
+        if (!at) { RB.toast(t('halt_at_bad'), 'err'); return; }
+        ctl.close(true); RB.lostConfirmRestart(r).then(function (ok) { if (ok) RB.haltCall(r, null, at); });
+      } }, t('ok')));
+    ctl = RB.sheet({ title: t('halt_go'), content: box, cls: 'menu' });
+    return ctl;
+  }
   function haltCard(r, hl) {
     var boss = RBL.canStart(RB.S.me, r), tx = t('halt_since', RB.fmt.time(hl.started_at)) + (hl.restart_at ? ' · ' + t('halt_restart_at', RB.fmt.time(hl.restart_at)) : '');
     var card = h('div', { class: 'halt-card', id: 'halt-' + r.id, 'data-run': r.id },
       h('div', { class: 'halt-h' }, h('span', { class: 'halt-ic' }, RB.icon('clock')), h('span', null, h('small', null, t('halt_now')), h('b', null, r.title), h('span', null, tx))));
+    if (hl.restart_at) card.appendChild(h('div', { class: 'halt-cd', role: 'timer', 'aria-live': 'off' }, h('span', null, t('halt_cd')), h('b', { 'data-cd': hl.restart_at }, RBL.countdown(hl.restart_at) || t('halt_cd_go'))));
+    function go(m) { return function () { RB.feel('tap'); RB.lostConfirmRestart(r).then(function (ok) { if (ok) RB.haltCall(r, m); }); }; }
     if (boss) card.appendChild(h('div', { class: 'halt-acts' }, h('span', null, t('halt_go')),
-      [0, 5, 10].map(function (m) { return h('button', { type: 'button', class: 'halt-b' + (m ? '' : ' now'), 'data-min': m, onclick: function () { RB.feel('tap'); RB.lostConfirmRestart(r).then(function (ok) { if (ok) RB.haltCall(r, m); }); } }, m ? t('halt_in', m) : t('halt_now_b')); })));
+      h('button', { type: 'button', class: 'halt-b now', 'data-min': 0, onclick: go(0) }, t('halt_now_b')),
+      RBL.RESTART_MIN.map(function (m) { return h('button', { type: 'button', class: 'halt-b', 'data-min': m, 'aria-label': t('halt_in', m), onclick: go(m) }, t('halt_min', m)); }),
+      h('button', { type: 'button', class: 'halt-b', id: 'halt-at-' + r.id, onclick: function () { RB.feel('tap'); haltAtSheet(r); } }, t('halt_at_b'))));
     return card;
   }
+  /* il conto alla rovescia scorre senza ridisegnare la pagina */
+  setInterval(function () {
+    var els = document.querySelectorAll('[data-cd]');
+    for (var i = 0; i < els.length; i++) { var v = RBL.countdown(els[i].getAttribute('data-cd')) || t('halt_cd_go'); if (els[i].textContent !== v) els[i].textContent = v; }
+  }, 1000);
   RB.haltBlock = function () {
     var cards = RB.runs().filter(inProgress).map(function (r) { var hl = RB.openHalt(r.id); return hl ? haltCard(r, hl) : null; }).filter(Boolean);
     return cards.length ? h('div', { class: 'halt-block', id: 'halt-block' }, cards) : null;
@@ -443,7 +467,8 @@
     if (r.status === 'programmato' && !past) {
       f.appendChild(RB.secT(t('my_answer')));
       f.appendChild(h('div', { class: 'card', style: 'margin-top:0' }, respSeg(r)));
-      if (r.signup_until) f.appendChild(h('p', { class: 'sm', style: 'padding:0 6px', id: 'signup-until' }, t(RBL.signupClosed(r) ? 'signup_closed_on' : 'signup_until_on', RB.fmt.dayShort(r.signup_until) + ' ' + RB.fmt.time(r.signup_until))));
+      var dl = RBL.signupDeadline(r), dls = RB.fmt.dayShort(dl) + ' ' + RB.fmt.time(dl);
+      f.appendChild(h('p', { class: 'sm', style: 'padding:0 6px', id: 'signup-until' }, RBL.signupClosed(r) ? t('signup_closed_on', dls) : r.signup_until ? t('signup_until_on', dls) : t('signup_until_meet', dls)));
       if (mine && mine.status === 'si') {
         var pl = h('div', { class: 'list', style: 'margin-top:10px' }, h('div', { class: 'pass' }, h('span', null, t('passenger')),
           RB.toggle(mine.passengers > 0, function (on) { RB.respond(r.id, 'si', on ? 1 : 0, true); })));
@@ -1349,7 +1374,7 @@
   }
 
   /* ---------- formazione ---------- */
-  var KIND = { road_captain: 'k_rc', safety: 'k_safety', scopa: 'k_scopa', socio: 'k_socio' };
+  var KIND = { road_captain: 'k_rc', affianco: 'k_side', safety: 'k_safety', scopa: 'k_scopa', socio: 'k_socio' };
   RB.formationView = function (fm) {
     var g = h('div', { class: 'fm' });
     fm.forEach(function (s, i) {
@@ -1390,6 +1415,7 @@
         { label: t('assign_person'), fn: function () { assign(i); } },
         slots[i].member_id ? { label: t('unassign'), fn: function () { slots[i].member_id = null; draw(); } } : null,
         { label: t('k_rc'), fn: function () { slots[i].kind = 'road_captain'; draw(); } },
+        { label: t('k_side'), fn: function () { slots[i].kind = 'affianco'; draw(); } },
         { label: t('k_safety'), fn: function () { slots[i].kind = 'safety'; draw(); } },
         { label: t('k_socio'), fn: function () { slots[i].kind = 'socio'; draw(); } },
         { label: t('k_scopa'), fn: function () { slots[i].kind = 'scopa'; draw(); } },
@@ -1412,7 +1438,7 @@
     function auto() {
       var run = function () {
         var people = RB.signupsOf(runId).filter(function (s) { return s.status === 'si'; }).map(function (s, k) { var m = RB.mem(s.member_id); return m ? { id: m.id, title: m.title, joined_on: m.joined_on, order: k } : null; }).filter(Boolean);
-        slots = RBL.autoFormation(people); draw(); RB.sound('ok');
+        slots = RBL.autoFormation(people, RB.S.d.settings && RB.S.d.settings.formation); draw(); RB.sound('ok');
       };
       if (slots.length) RB.ask({ title: t('auto_fm'), msg: t('auto_fm_msg'), ok: t('auto_fm') }).then(function (ok) { if (ok) run(); }); else run();
     }
@@ -1428,6 +1454,44 @@
     var ctl = RB.sheet({ title: t('formation'), content: box, full: true, leftLabel: t('cancel'),
       right: { label: t('save'), fn: function () {
         RB.act(ctl.right, function () { return RB.write('rc_formation_save', { p_run: runId, p_formation: slots, p_publish: publish }); }, t('saved')).then(function (x) { if (x && x.ok) ctl.close(true); });
+      } } });
+    return ctl;
+  };
+
+  /* formazione tipo del Chapter: i posti fissi con cui nasce ogni Run nuovo */
+  RB.FMT_MAX_SAFETY = 4;
+  RB.formationTplSheet = function () {
+    var cur = (RB.S.d.settings && RB.S.d.settings.formation) || {}, tp = { rc: cur.rc || null, side: cur.side || null, scopa: cur.scopa || null, safety: (cur.safety || []).slice() };
+    var list = h('div', { class: 'list', id: 'fmt-list' }), ctl;
+    function used() { var o = {}; [tp.rc, tp.side, tp.scopa].concat(tp.safety).forEach(function (id) { if (id) o[id] = 1; }); return o; }
+    function pick(title, keep, set) {
+      RB.pickMember({ title: title, list: function () { var u = used(); return RB.members().filter(function (m) { return m.active && (!u[m.id] || m.id === keep); }); }, onPick: function (m) { set(m.id); draw(); } });
+    }
+    function slot(kind, key, i) {
+      var id = key === 'safety' ? tp.safety[i] : tp[key], m = id ? RB.mem(id) : null;
+      return RB.row({ lead: m ? RB.av(m, 'sm') : RB.icon('user'), title: t(KIND[kind]), sub: m ? RB.fullName(m) : t('fmt_none'), go: false, id: 'fmt-' + key + (key === 'safety' ? '-' + i : ''),
+        onclick: function () {
+          var set = function (v) { if (key === 'safety') tp.safety[i] = v; else tp[key] = v; };
+          if (!id) { pick(t(KIND[kind]), null, set); return; }
+          RB.menu(t(KIND[kind]), [{ label: t('assign_person'), fn: function () { pick(t(KIND[kind]), id, set); } },
+            { label: t('unassign'), danger: true, fn: function () { if (key === 'safety') tp.safety.splice(i, 1); else tp[key] = null; draw(); } }]);
+        } });
+    }
+    function draw() {
+      RB.clear(list);
+      list.appendChild(slot('road_captain', 'rc'));
+      list.appendChild(slot('affianco', 'side'));
+      tp.safety.forEach(function (_, i) { list.appendChild(slot('safety', 'safety', i)); });
+      if (tp.safety.length < RB.FMT_MAX_SAFETY) list.appendChild(RB.row({ lead: RB.icon('plus'), title: t('add_safety'), go: false, id: 'fmt-add-safety',
+        onclick: function () { pick(t('k_safety'), null, function (v) { tp.safety.push(v); }); } }));
+      list.appendChild(slot('scopa', 'scopa'));
+    }
+    draw();
+    var box = h('div', null, h('p', { class: 'sm' }, t('fmt_help')), list);
+    ctl = RB.sheet({ title: t('fmt_title'), content: box, full: true, leftLabel: t('cancel'),
+      right: { label: t('save'), fn: function () {
+        var v = {}; ['rc', 'side', 'scopa'].forEach(function (k) { if (tp[k]) v[k] = tp[k]; }); if (tp.safety.length) v.safety = tp.safety;
+        RB.act(ctl.right, function () { return RB.write('rc_settings_save', { p_key: 'formation', p_value: v }); }, t('saved')).then(function (x) { if (x && x.ok) ctl.close(true); });
       } } });
     return ctl;
   };

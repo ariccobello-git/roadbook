@@ -539,4 +539,36 @@ t('6.13.0 quote associative e report', () => {
   assert.strictEqual(c.dues.paidN,1); assert.strictEqual(c.arrears[0].member_id,'b');
   assert.strictEqual(L.yearOf('nonsense'),null);
 });
+t('6.16.0 automazioni del Run', () => {
+  const P=(id,title,j)=>({id,title,joined_on:j||''});
+  /* formazione tipo: chi è iscritto resta al suo posto, chi manca lascia fare alle regole solite */
+  const ppl=[P('r','road_captain'),P('h','head_road_captain'),P('sf','safety'),P('o','officer'),P('a','socio','2020-01-01'),P('b','socio','2024-01-01'),P('w','socio')];
+  let f=L.autoFormation(ppl,{rc:'h',side:'w',scopa:'a',safety:['b']});
+  assert.deepStrictEqual(f.slice(0,2),[{kind:'road_captain',member_id:'h'},{kind:'affianco',member_id:'w'}]);
+  assert.deepStrictEqual(f[f.length-1],{kind:'scopa',member_id:'a'});
+  assert.deepStrictEqual(f.filter(x=>x.kind==='safety').map(x=>x.member_id).sort(),['b','sf'],'safety del tipo + Safety Officer');
+  assert.strictEqual(new Set(f.map(x=>x.member_id)).size,f.length,'nessuno due volte');
+  assert.deepStrictEqual(f.map(x=>x.member_id).sort(),['a','b','h','o','r','sf','w'],'tutti gli iscritti in formazione');
+  f=L.autoFormation([P('r','road_captain'),P('x','socio')],{rc:'assente',side:'assente2',scopa:'assente3'});
+  assert.deepStrictEqual(f.map(x=>[x.kind,x.member_id]),[['road_captain','r'],['affianco',null],['socio','x'],['scopa',null]],'non iscritti: capogruppo dalle regole, affianco vuoto');
+  assert.deepStrictEqual(L.autoFormation(ppl,{}),L.autoFormation(ppl),'senza formazione tipo come prima');
+  assert.deepStrictEqual(L.autoFormation(ppl,null),L.autoFormation(ppl));
+  /* scadenza iscrizioni: senza data chiudono all'ora di ritrovo */
+  const T=Date.UTC(2027,4,9,7,0), run={run_date:new Date(T).toISOString(),days:1};
+  assert.strictEqual(L.signupDeadline(run),T); assert.strictEqual(L.signupClosed(run,T-1),false); assert.strictEqual(L.signupClosed(run,T+1),true);
+  assert.strictEqual(L.signupClosed(Object.assign({signup_until:new Date(T-86400000).toISOString()},run),T-3600000),true,'la data scelta vince');
+  assert.strictEqual(L.signupClosed(Object.assign({signup_until:new Date(T+3600000).toISOString()},run),T+60000),false,'anche dopo il ritrovo se scelta così');
+  /* conto alla rovescia */
+  assert.strictEqual(L.countdown(new Date(T+125000).toISOString(),T),'2:05');
+  assert.strictEqual(L.countdown(T+3600000+61000,T),'1:01:01');
+  assert.strictEqual(L.countdown(T+400,T),'0:01','arrotonda per eccesso');
+  assert.strictEqual(L.countdown(T,T),null); assert.strictEqual(L.countdown(T-5000,T),null); assert.strictEqual(L.countdown('boh',T),null);
+  /* «Alle ore…» */
+  const now=new Date(2027,4,9,10,20,30).getTime();
+  assert.strictEqual(L.restartAt('10:45',now),new Date(2027,4,9,10,45).getTime());
+  assert.strictEqual(L.restartAt('10:20',now),new Date(2027,4,9,10,20).getTime(),'il minuto in corso vale ora');
+  assert.strictEqual(L.restartAt('13:21',now),null,'oltre 3 ore'); assert.strictEqual(L.restartAt('9:00',now),null,'passato = domani, oltre 3 ore');
+  const late=new Date(2027,4,9,23,40).getTime(); assert.strictEqual(L.restartAt('00:10',late),new Date(2027,4,10,0,10).getTime(),'dopo mezzanotte');
+  ['','25:00','10:61','abc',null].forEach(v=>assert.strictEqual(L.restartAt(v,now),null,String(v)));
+});
 console.log(n+' test passati');

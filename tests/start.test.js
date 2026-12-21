@@ -60,11 +60,13 @@ function backend(page, who, started, log, multi, sign) {
     else if (fn === 'rc_lost_pos') { const x = st.lost.find(y => y.id === body.p_id); if (body.p_eta_min != null) Object.assign(x, { eta: new Date(Date.now() + body.p_eta_min * 60000).toISOString(), eta_at: new Date().toISOString() }); out = { ok: true, status: x.status }; }
     else if (fn === 'rc_lost_stop') { const x = st.lost.find(y => y.id === body.p_id); Object.assign(x, { stop: body.p_stop, status: 'sent', sent_at: new Date().toISOString(), eta: new Date(Date.now() + 20 * 60000).toISOString(), eta_at: new Date().toISOString() }); }
     else if (fn === 'rc_lost_close') { const x = st.lost.find(y => y.id === body.p_id); Object.assign(x, { status: body.p_found ? 'arrived' : 'closed', done_at: new Date().toISOString() }); }
+    else if (fn === 'rc_settings_save') st.settings[body.p_key] = body.p_value;
+    else if (fn === 'rc_formation_save') { r.formation = body.p_formation; r.formation_published = body.p_publish; }
     else if (fn === 'rc_run_halt') {
       const open = st.halts.find(x => !x.ended_at), now = new Date().toISOString();
       if (body.p_action === 'stop' && !open) st.halts.push({ id: ID(700 + st.halts.length), run_id: r.id, day: r.started_day || 1, lat: 41.9, lng: 12.5, started_at: now, ended_at: null, restart_at: null });
       else if (body.p_action === 'go' && open) open.ended_at = now;
-      else if (body.p_action === 'call') { const x = open || (st.halts.push({ id: ID(799), run_id: r.id, day: 1, lat: null, lng: null, started_at: now, ended_at: null }), st.halts[st.halts.length - 1]); x.restart_at = new Date(Date.now() + body.p_min * 60000).toISOString(); if (!body.p_min) x.ended_at = now; }
+      else if (body.p_action === 'call') { const x = open || (st.halts.push({ id: ID(799), run_id: r.id, day: 1, lat: null, lng: null, started_at: now, ended_at: null }), st.halts[st.halts.length - 1]); x.restart_at = body.p_at || new Date(Date.now() + body.p_min * 60000).toISOString(); if (!body.p_min && !body.p_at) x.ended_at = now; }
       else if (body.p_action === 'undo' && !open) { const l = st.halts[st.halts.length - 1]; if (l) l.ended_at = null; }
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out), headers: { 'access-control-allow-origin': '*' } });
@@ -159,6 +161,21 @@ async function run(devName) {
   await page.waitForTimeout(400); const hb = await page.locator('.halt-b').first().boundingBox(); assert(hb.height >= 40, devName + ' pulsanti sosta bassi'); ok('E1 sosta: riquadro con Si riparte');
   await page.click('#halt-block .halt-b[data-min="5"]'); await page.waitForFunction(() => /si riparte alle/i.test((document.getElementById('halt-block') || {}).innerText || ''), null, { timeout: 5000 });
   const hc = log.filter(l => l.fn === 'rc_run_halt' && l.body.p_action === 'call').pop(); assert(hc && hc.body.p_min === 5); ok('E2 si riparte tra 5 minuti');
+  /* 6.16.0: conto alla rovescia che scorre, «Orario…» con l'ora scelta */
+  const cd = page.locator('#halt-block [data-cd]'); const cd1 = await cd.innerText(); assert(/^[45]:\d\d$/.test(cd1), devName + ' conto alla rovescia ' + cd1);
+  await page.waitForFunction(v => document.querySelector('#halt-block [data-cd]').textContent !== v, cd1, { timeout: 3000 }); ok('E2a conto alla rovescia ' + cd1 + ' che scorre');
+  assert.equal(await page.locator('#halt-block .halt-b').count(), 7, 'Ora + 5 durate + Orario'); await noOverflow(page, 'sosta 7 pulsanti');
+  const hab = await page.locator('#halt-block .halt-acts').boundingBox(), hcb = await page.locator('#halt-block .halt-card').boundingBox(); assert(hab.x + hab.width <= hcb.x + hcb.width + 1, devName + ' pulsanti fuori dalla card');
+  await page.click('#halt-block .halt-b[id^=halt-at-]'); await page.waitForSelector('.sheet.in #halt-at-in');
+  const at = await page.evaluate(() => { const d = new Date(Date.now() + 40 * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); });
+  await page.fill('#halt-at-in', at); await page.click('#halt-at-ok');
+  await page.waitForFunction(at => (document.getElementById('halt-block') || {}).innerText.indexOf(at) >= 0, at, { timeout: 5000 });
+  const hc2 = log.filter(l => l.fn === 'rc_run_halt' && l.body.p_action === 'call').pop(); assert(hc2.body.p_at && hc2.body.p_min === null, JSON.stringify(hc2.body));
+  assert(Math.abs(new Date(hc2.body.p_at) - Date.now() - 40 * 60000) < 70000, 'orario inviato ' + hc2.body.p_at); ok('E2b «Alle…» ' + at);
+  await page.click('#halt-block .halt-b[id^=halt-at-]'); await page.waitForSelector('.sheet.in #halt-at-in');
+  const far = await page.evaluate(() => { const d = new Date(Date.now() + 5 * 3600000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); });
+  const nCall = log.filter(l => l.fn === 'rc_run_halt').length; await page.fill('#halt-at-in', far); await page.click('#halt-at-ok'); await page.waitForTimeout(300);
+  assert.equal(log.filter(l => l.fn === 'rc_run_halt').length, nCall, 'orario oltre 3 ore non inviato'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.sheet.in')); ok('E2c orario oltre 3 ore rifiutato');
   await page.click('#halt-block .halt-b[data-min="0"]'); await page.waitForFunction(() => !document.getElementById('halt-block'), null, { timeout: 5000 }); ok('E3 si riparte ora: sosta chiusa');
   await page.evaluate(() => window.RB.haltUndoBar(window.RB.runs()[0])); await page.waitForSelector('#halt-undo.in'); await page.click('#halt-undo-b');
   await page.waitForSelector('#halt-block'); assert(log.some(l => l.fn === 'rc_run_halt' && l.body.p_action === 'undo')); ok('E4 Annulla riapre la sosta');
@@ -169,6 +186,34 @@ async function run(devName) {
   st.halts.push({ id: ID(777), run_id: ID(50), day: 1, lat: null, lng: null, started_at: new Date().toISOString(), ended_at: null, restart_at: new Date(Date.now() + 600000).toISOString() });
   await page.evaluate(() => window.RB.sync()); await page.waitForSelector('#halt-block');
   assert.equal(await page.locator('#halt-block .halt-b').count(), 0, 'E6 il socio non deve avere i pulsanti'); assert((await page.locator('.run .chip').allInnerTexts()).some(x => /In sosta/.test(x)) || true); ok('E6 socio vede la sosta senza comandi');
+  await ctx.close();
+  /* G2 (6.16.0). Partenza automatica: nessuno ha premuto (started_by vuoto); chi guida tocca «Ho visto» e si accende la posizione */
+  ({ ctx, page, log, st } = await login('dir', true));
+  await page.evaluate(() => { window.__ls = 0; window.RB.liveStart = () => { window.__ls++; return true; }; });
+  st.runs[0].started_by = null; st.acks = []; await page.evaluate(() => window.RB.sync());
+  await page.waitForSelector('#start-alert .sa-gps'); await page.click('#start-ack'); await page.waitForFunction(() => window.__ls === 1, null, { timeout: 3000 }); ok('G2 partenza automatica: «Ho visto» accende la posizione di chi guida');
+  await ctx.close();
+  ({ ctx, page, log, st } = await login('socio', true));
+  st.runs[0].started_by = null; st.acks = []; await page.evaluate(() => { window.__ls = 0; window.RB.liveStart = () => { window.__ls++; return true; }; window.RB.sync(); });
+  await page.waitForSelector('#start-alert'); assert.equal(await page.locator('#start-alert .sa-gps').count(), 0, 'il socio non guida'); await page.click('#start-ack'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__ls), 0, 'G3 il socio non accende nulla'); ok('G3 socio: solo «Ho visto»');
+  await ctx.close();
+  /* J (6.16.0). Formazione tipo nelle impostazioni e «Genera automaticamente» che la rispetta */
+  ({ ctx, page, log, st } = await login('dir', false, false));
+  st.me.perms.push('settings_edit', 'formation_edit'); st.signups.push(...[2, 3, 4].map(i => ({ run_id: ID(50), member_id: ID(i), status: 'si', passengers: 0 })));
+  await page.evaluate(() => window.RB.sync()); await page.evaluate(() => { RB.ui.tab = 'altro'; RB.render(); });
+  await page.click('#fmt-open'); await page.waitForSelector('.sheet.in #fmt-rc');
+  async function pickIn(sel, name) { await page.click(sel); await page.waitForSelector('.sheet.in .search input'); await page.locator('.sheet:has(.search input) .row', { hasText: name }).first().click(); await page.waitForFunction(() => !document.querySelector('.sheet.in .search input')); }
+  await pickIn('#fmt-rc', 'Gialli Luca'); await pickIn('#fmt-side', 'Conti Anna'); await pickIn('#fmt-scopa', 'Rossi Mario');
+  await noOverflow(page, 'formazione tipo');
+  await page.locator('.sheet:has(#fmt-list) .sb.r').click(); await page.waitForFunction(() => !document.querySelector('.sheet.in #fmt-list'), null, { timeout: 5000 });
+  const fsv = log.filter(l => l.fn === 'rc_settings_save').pop(); assert.deepStrictEqual(fsv.body.p_value, { rc: ID(4), side: ID(3), scopa: ID(2) }); ok('J1 formazione tipo salvata');
+  await page.evaluate(() => window.RB.sync().then(() => window.RB.formationEditor(window.RB.runs()[0].id)));
+  await page.waitForSelector('.sheet.in .fe'); await page.locator('.sheet.in .fe .btn.ghost').first().click();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet.in .fe .tag.affianco').length > 0);
+  const kinds = await page.locator('.sheet.in .fe .list .row .tag').allTextContents(); assert.deepStrictEqual(kinds.slice(0, 2), ['Road Captain', 'Affianco capogruppo'], kinds.join()); assert.equal(kinds[kinds.length - 1], 'Scopa');
+  await page.locator('.sheet:has(.fe) .sb.r').click(); await page.waitForTimeout(500);
+  const fs = log.filter(l => l.fn === 'rc_formation_save').pop(); assert.deepStrictEqual(fs.body.p_formation.map(x => [x.kind, x.member_id]).filter(x => x[0] !== 'socio' && x[0] !== 'safety'), [['road_captain', ID(4)], ['affianco', ID(3)], ['scopa', ID(2)]]); ok('J2 automatica rispetta la formazione tipo');
   await ctx.close();
   /* F. Iscrizioni chiuse: «Chiedi di partecipare» con conferma, richiesta in attesa, ritiro */
   ({ ctx, page, log, st } = await login('socio', false, false, {}));
