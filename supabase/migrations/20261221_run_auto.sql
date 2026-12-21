@@ -112,16 +112,16 @@ grant execute on function public.rc_run_halt(text, uuid, text, double precision,
 /* {rc, side, scopa: id socio attivo o null, safety: [fino a 4 id]}; null se non valida */
 create or replace function rc_private.clean_formation_tpl(v jsonb) returns jsonb
 language plpgsql stable set search_path = public, rc_private as $$
-declare o jsonb := '{}'::jsonb; k text; id uuid; s jsonb := '[]'::jsonb; e jsonb;
+declare o jsonb := '{}'::jsonb; k text; v_uid uuid; s jsonb := '[]'::jsonb; e jsonb;
 begin
   if v is null or jsonb_typeof(v) <> 'object' then return null; end if;
   foreach k in array array['rc', 'side', 'scopa'] loop
     if v ? k and jsonb_typeof(v->k) <> 'null' then
       if jsonb_typeof(v->k) <> 'string' then return null; end if;
       if (v->>k) <> '' then
-        id := (v->>k)::uuid;
-        if not exists (select 1 from rc_members where rc_members.id = id and active) then return null; end if;
-        o := o || jsonb_build_object(k, id);
+        v_uid := (v->>k)::uuid;
+        if not exists (select 1 from rc_members where rc_members.id = v_uid and active) then return null; end if;
+        o := o || jsonb_build_object(k, v_uid);
       end if;
     end if;
   end loop;
@@ -129,9 +129,9 @@ begin
     if jsonb_typeof(v->'safety') <> 'array' or jsonb_array_length(v->'safety') > 4 then return null; end if;
     for e in select value from jsonb_array_elements(v->'safety') loop
       if jsonb_typeof(e) <> 'string' then return null; end if;
-      id := (e #>> '{}')::uuid;
-      if not exists (select 1 from rc_members where rc_members.id = id and active) then return null; end if;
-      if not s @> jsonb_build_array(id) then s := s || jsonb_build_array(id); end if;
+      v_uid := (e #>> '{}')::uuid;
+      if not exists (select 1 from rc_members where rc_members.id = v_uid and active) then return null; end if;
+      if not s @> jsonb_build_array(v_uid) then s := s || jsonb_build_array(v_uid); end if;
     end loop;
   end if;
   if jsonb_array_length(s) > 0 then o := o || jsonb_build_object('safety', s); end if;
