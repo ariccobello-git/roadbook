@@ -192,6 +192,7 @@
         body.appendChild(h('div', { class: 'card', style: 'margin-top:14px' }, h('b', null, t('x2_st_months')), bars));
       }
       if (st.top.length) { var tl = h('div', { class: 'list' }); st.top.forEach(function (x, i) { tl.appendChild(RB.row({ lead: RB.av(x.m, 'sm'), title: (i + 1) + '. ' + RB.fullName(x.m), value: String(x.n), go: false })); }); body.appendChild(RB.secT(t('x2_st_top'))); body.appendChild(tl); }
+      body.appendChild(RB.privacyNote());
     }
     ctl = RB.sheet({ title: t('rp_ch'), content: body, full: true, leftLabel: t('close') });
     ctl.refresh = draw; draw();

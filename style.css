@@ -893,3 +893,10 @@ input,select,textarea{min-height:44px}
 .h-qr{margin:0 0 14px}
 .h-qr svg{width:22px;height:22px}
 .rp-tot b,.rp-tot .rv{font-weight:800}
+/* privacy (7.1.0) */
+.gd-txt p{margin:4px 2px 10px;line-height:1.45}
+.gd-pts{margin:0 0 14px;padding-left:20px;display:grid;gap:8px;line-height:1.45}
+.gd-pts li::marker{color:var(--acc)}
+#gd-first .btn{margin-top:6px}
+.gd-note{margin-top:14px}
+.gd-note p{margin:6px 0 0}

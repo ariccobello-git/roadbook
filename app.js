@@ -63,7 +63,7 @@
   function start() {
     RB.ui.tab = 'home'; window.scrollTo(0, 0);
     RB.render();
-    RB.sync().then(function () { if (RB.S.code) { RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); if (!RB.tourSeen()) setTimeout(RB.tour, 600); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
+    RB.sync().then(function () { if (RB.S.code) { RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); RB.privacyCheck().then(function () { if (RB.S.code && !RB.tourSeen()) setTimeout(RB.tour, 600); }); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
   }
 
   /* ---------- struttura ---------- */
@@ -232,6 +232,7 @@
     /* impostazioni */
     root.appendChild(RB.secT(t('settings')));
     prefBlock(root, RB.render);
+    root.appendChild(h('div', { class: 'list', style: 'margin-top:12px' }, privacyRow()));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:22px' }, RB.row({ title: t('logout'), cls: 'act dng', go: false, onclick: askLogout })));
     root.appendChild(h('p', { class: 'sm', style: 'text-align:center;margin-top:18px' }, '9076 RoadBook · ' + RB.chapterName()));
   };
@@ -253,10 +254,11 @@
       RB.row({ lead: RB.icon('chart'), title: t('rp_my'), sub: t('rp_my_d'), id: 'sa-report', onclick: function () { RB.myReport(); } }),
       RB.row({ lead: RB.icon('quote'), title: t('help_title'), sub: t('help_sub'), id: 'x-help-row', onclick: function () { RB.helpSheet(); } })));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:14px' },
-      RB.row({ lead: RB.icon('edit'), title: t('sa_prefs'), sub: { it: 'Italiano', en: 'English' }[RB.pref.lang] + ' · ' + t('th_' + RB.pref.theme), id: 'sa-prefs', onclick: prefSheet })));
+      RB.row({ lead: RB.icon('edit'), title: t('sa_prefs'), sub: { it: 'Italiano', en: 'English' }[RB.pref.lang] + ' · ' + t('th_' + RB.pref.theme), id: 'sa-prefs', onclick: prefSheet }), privacyRow()));
     root.appendChild(h('div', { class: 'list', style: 'margin-top:22px' }, RB.row({ title: t('logout'), cls: 'act dng', go: false, onclick: askLogout })));
     root.appendChild(h('p', { class: 'sm', style: 'text-align:center;margin-top:18px' }, '9076 RoadBook · ' + RB.chapterName()));
   }
+  function privacyRow() { return RB.row({ lead: RB.icon('shield'), title: t('gd_title'), sub: RB.simpleView() ? t('gd_row_soc') : t('gd_row'), id: 'gd-row', onclick: function () { RB.privacySheet(); } }); }
   RB.prefSheet = prefSheet;
   RB.chapterSheet = chapterSheet;
   function prefSheet() {
@@ -315,12 +317,15 @@
         } }, RB.icon('cam'), t('upload_logo')),
         h('button', { type: 'button', class: 'btn sec', style: 'margin-top:0', onclick: function () { logo = ''; prev.src = 'icon-180.png'; } }, t('remove_logo'))),
       h('p', { class: 'sm' }, t('logo_help')),
-      h('div', { class: 'list', style: 'margin-top:8px' }, RB.field(t('chapter_name'), RB.input('ch-name', c.name || 'Roma Chapter', { max: 60 })), RB.field(t('site_field'), RB.input('ch-site', c.site || RB.SITE_DEFAULT, { type: 'url', max: 200, ph: 'https://' }))));
+      h('div', { class: 'list', style: 'margin-top:8px' }, RB.field(t('chapter_name'), RB.input('ch-name', c.name || 'Roma Chapter', { max: 60 })), RB.field(t('site_field'), RB.input('ch-site', c.site || RB.SITE_DEFAULT, { type: 'url', max: 200, ph: 'https://' })),
+        RB.field(t('gd_mail_field'), RB.input('ch-privacy', c.privacy_email || '', { type: 'email', max: 120, ph: 'nome@esempio.it' }))),
+      h('p', { class: 'sm' }, t('gd_mail_help')));
     var ctl = RB.sheet({ title: t('chapter_settings'), content: box, full: true, leftLabel: t('cancel'),
       right: { label: t('save'), fn: function () {
         var name = RB.val('ch-name'); if (!name) { RB.toast(t('e_dati_mancanti'), 'err'); return; }
         var site = RB.val('ch-site'); if (site && !RB.safeUrl(site)) { RB.toast(t('e_link_non_valido'), 'err'); return; }
-        var v = { name: name }; if (logo) v.logo = logo; if (site) v.site = site;
+        var pm = RB.val('ch-privacy'); if (pm && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pm)) { RB.toast(t('gd_mail_bad'), 'err'); return; }
+        var v = { name: name }; if (logo) v.logo = logo; if (site) v.site = site; if (pm) v.privacy_email = pm;
         RB.act(ctl.right, function () { return RB.write('rc_settings_save', { p_key: 'chapter', p_value: v }); }, t('saved')).then(function (x) { if (x && x.ok) ctl.close(true); });
       } } });
   }
