@@ -539,6 +539,31 @@ t('6.13.0 quote associative e report', () => {
   assert.strictEqual(c.dues.paidN,1); assert.strictEqual(c.arrears[0].member_id,'b');
   assert.strictEqual(L.yearOf('nonsense'),null);
 });
+t('8.0.0 Modalità Giro: durata, chi la apre, tappa raggiunta, km e navigazione', () => {
+  const now = Date.UTC(2026, 11, 27, 12), at = h => new Date(now - h * 3600000).toISOString(), r = { id: 'r', status: 'programmato', started_at: at(1), started_day: 1, run_date: at(1) };
+  assert(L.rideOn(r, now)); assert(L.rideOn({ ...r, started_at: at(11.9) }, now)); assert(!L.rideOn({ ...r, started_at: at(12.1) }, now));
+  assert(!L.rideOn({ ...r, status: 'concluso' }, now)); assert(!L.rideOn({ ...r, status: 'annullato' }, now)); assert(!L.rideOn({ ...r, started_at: null }, now)); assert(!L.rideOn(null, now));
+  const me = { id: 'a', title: 'socio' }, si = [{ member_id: 'a', status: 'si' }];
+  assert(L.rideMember(me, r, si)); assert(!L.rideMember(me, r, [{ member_id: 'a', status: 'forse' }])); assert(!L.rideMember(me, r, [{ member_id: 'b', status: 'si' }])); assert(!L.rideMember(null, r, si));
+  assert(L.rideMember(me, { ...r, starter_id: 'a' }, [])); assert(L.rideMember(me, { ...r, formation: [{ kind: 'scopa', member_id: 'a' }] }, []));
+  assert(L.rideGuide({ id: 'x', title: 'presidente' }, r)); assert(L.rideGuide({ id: 'x', title: 'head_road_captain' }, r)); assert(!L.rideGuide(me, r)); assert(!L.rideGuide({ id: 'x', title: 'head_road_captain', active: false }, r));
+  /* giro ad anello: partenza e arrivo coincidono */
+  const A = { name: 'A', lat: 41.8, lng: 12.4 }, B = { name: 'B', lat: 41.9, lng: 12.6 }, C = { name: 'C', lat: 42.1, lng: 12.8 }, loop = [A, B, C, { ...A, name: 'Fine' }], near = p => ({ lat: p.lat + 0.002, lng: p.lng });
+  const halt = (p, h) => ({ lat: p.lat, lng: p.lng, started_at: at(h) });
+  assert.strictEqual(L.rideDone(loop, 0, { pos: near(A) }), 0, 'alla partenza non si è già arrivati');
+  assert.strictEqual(L.rideDone(loop, 0, { pos: near(B) }), 1); assert.strictEqual(L.rideDone(loop, 0, { pos: near(C) }), 2, 'tappa saltata');
+  assert.strictEqual(L.rideDone(loop, 2, { pos: near(A) }), 3, 'arrivo dell\'anello'); assert.strictEqual(L.rideDone(loop, 2, { pos: near(B) }), 2, 'non si torna indietro');
+  assert.strictEqual(L.rideDone(loop, 0, { halts: [halt(C, 1), halt(B, 2)] }), 2, 'soste in ordine di ora'); assert.strictEqual(L.rideDone(loop, 0, { halts: [{ lat: null, lng: null, started_at: at(1) }] }), 0);
+  assert.strictEqual(L.rideDone(loop, 0, { halts: [halt(B, 2)], since: now - 3600000 }), 0, 'scelta a mano dopo la sosta');
+  assert.strictEqual(L.rideDone([], 0, { pos: A }), 0); assert.strictEqual(L.rideDone([A], 5, {}), 0); assert.strictEqual(L.rideDone(loop, 0), 0);
+  const km = L.rideKm(loop, 1); assert.strictEqual(km.length, 3); assert(km[0] > 0 && km[1] > km[0] && km[2] > km[1]);
+  assert(Math.abs(L.rideKm(loop, 1, B)[0]) < 1e-9, 'da dove sono'); assert.deepStrictEqual(L.rideKm([A, { addr: 'Frascati' }, C], 1), [null, null]); assert.deepStrictEqual(L.rideKm([A], 1), []);
+  assert.strictEqual(L.rideNav(loop, 4), null);
+  assert.strictEqual(L.rideNav(loop, 3), 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=41.800000%2C12.400000');
+  assert(/destination=41\.800000%2C12\.400000&waypoints=41\.900000%2C12\.600000%7C42\.100000%2C12\.800000$/.test(L.rideNav(loop, 1)));
+  assert(/destination=Bar%20%26%20Co$/.test(L.rideNav([A, { name: 'Bar & Co' }], 1)));
+  const many = Array.from({ length: 15 }, (_, i) => ({ lat: 41 + i / 10, lng: 12 })); assert.strictEqual(L.rideNav(many, 1).split('waypoints=')[1].split('%7C').length, 9);
+});
 t('6.16.0 automazioni del Run', () => {
   const P=(id,title,j)=>({id,title,joined_on:j||''});
   /* formazione tipo: chi è iscritto resta al suo posto, chi manca lascia fare alle regole solite */

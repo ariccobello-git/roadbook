@@ -8,6 +8,8 @@
     soci: [
       [["Come entro nell'app?", "How do I sign in?"],
         ["Apri il link dell'invito che ti ha mandato il direttivo: entri subito. In alternativa scrivi il codice di accesso di 8 caratteri nella schermata iniziale.", "Open the invite link the board sent you and you're in. Or type your 8-character access code on the start screen."]],
+      [["Cos'è la Modalità Giro?", "What is Ride mode?"],
+        ["Alla partenza del Run, se hai risposto «Ci sono», si apre da sola una schermata con le tappe, Google Maps e SOS. La prossima tappa avanza con le soste del gruppo; per correggerla tocca il cartello delle tappe. Con «Esci dal giro» torni all'app e la riapri quando vuoi dalla Home. Usa il telefono solo da fermo.", "When the Run starts, if you answered \"I'm in\", a screen with the stops, Google Maps and SOS opens by itself. The next stop moves on with the group's stops; to correct it, tap the stops sign. \"Exit ride\" takes you back to the app and you can reopen it from Home at any time. Use your phone only when stopped."]],
       [["Ho perso il codice di accesso", "I lost my access code"],
         ["Se sei già dentro lo trovi in Profilo → Il mio codice. Altrimenti chiedi al direttivo: ti rimanda l'invito su WhatsApp.", "If you're signed in, find it under Profile → My code. Otherwise ask the board to resend the WhatsApp invite."]],
       [["Come metto l'app sulla schermata Home?", "How do I add the app to my Home Screen?"],

@@ -1232,6 +1232,60 @@
     }).sort(function (a, b) { return new Date(b.started_at) - new Date(a.started_at); })[0] || null;
   };
 
+  /* ---------- Modalità Giro (8.0.0) ----------
+     attiva per 12 ore dalla partenza del giorno (l'archivio scatta prima, dopo 6 ore, ma il giro può durare di più) */
+  L.RIDE = { hours: 12, atKm: 0.5 };
+  L.rideOn = function (r, now) {
+    var s = r && r.started_at ? new Date(r.started_at).getTime() : NaN, n = now == null ? Date.now() : now;
+    return isFinite(s) && r.status === 'programmato' && n - s < L.RIDE.hours * 3600000;
+  };
+  /* si apre da sola a chi partecipa: iscritto «Ci sono», incaricato della partenza o in formazione */
+  L.rideMember = function (me, r, signups) {
+    if (!me || !me.id || !r) return false;
+    return r.starter_id === me.id || (signups || []).some(function (s) { return s.member_id === me.id && s.status === 'si'; }) ||
+      (Array.isArray(r.formation) ? r.formation : []).some(function (f) { return f && f.member_id === me.id; });
+  };
+  /* chi la può aprire anche prima della partenza: chi fa partire il Run e l'Head Road Captain */
+  L.rideGuide = function (me, r) { return L.canStart(me, r) || !!(me && me.id && me.active !== false && me.title === 'head_road_captain'); };
+  /* ultima tappa raggiunta (indice in places). Si va solo avanti: dalle soste del gruppo e dalla posizione, entro 500 m.
+     Una tappa oltre la prossima vale solo se è lontana da quelle già fatte: in un giro ad anello l'arrivo è anche la partenza.
+     since: istante della scelta a mano, le soste precedenti non contano più */
+  L.rideDone = function (places, done, o) {
+    var pl = places || [], pts = [];
+    o = o || {}; done = Math.max(0, Math.min(done || 0, pl.length - 1));
+    (o.halts || []).slice().sort(function (a, b) { return new Date(a.started_at) - new Date(b.started_at); }).forEach(function (x) {
+      if (!o.since || new Date(x.started_at).getTime() > o.since) pts.push(x);
+    });
+    if (o.pos) pts.push(o.pos);
+    pts.forEach(function (p) {
+      if (!L.hasCoords(p)) return;
+      for (var i = done + 1; i < pl.length; i++) {
+        if (!L.hasCoords(pl[i]) || L.haversine(p, pl[i]) > L.RIDE.atKm) continue;
+        if (i > done + 1 && pl.slice(0, done + 1).some(function (q) { return L.hasCoords(q) && L.haversine(q, pl[i]) <= 2 * L.RIDE.atKm; })) continue;
+        done = i; break;
+      }
+    });
+    return done;
+  };
+  /* km stimati da qui (o dall'ultima tappa) a ogni tappa da next in poi, sommati come sui cartelli stradali; null da dove mancano le coordinate */
+  L.rideKm = function (places, next, pos) {
+    var at = L.hasCoords(pos) ? pos : places[next - 1], sum = 0;
+    return places.slice(next).map(function (p) {
+      if (sum === null || !L.hasCoords(at) || !L.hasCoords(p)) { sum = null; return null; }
+      sum += L.haversine({ lat: +at.lat, lng: +at.lng }, { lat: +p.lat, lng: +p.lng }) * L.ROAD_FACTOR; at = p;
+      return sum;
+    });
+  };
+  /* Google Maps da dove sono, attraverso le tappe che mancano (al massimo 9 intermedie) */
+  L.rideNav = function (places, next) {
+    var pts = [];
+    places.slice(next).forEach(function (p) { var v = pointOf(p) || String(p.name || '').trim(); if (v && v !== pts[pts.length - 1]) pts.push(v); });
+    pts = pts.slice(0, L.NAV_MAX_WAYPOINTS + 1);
+    if (!pts.length) return null;
+    var e = encodeURIComponent, dest = pts.pop();
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + e(dest) + (pts.length ? '&waypoints=' + pts.map(e).join('%7C') : '');
+  };
+
   /* iscrizioni: chiuse dopo la scadenza scelta dal direttivo, altrimenti all'ora di ritrovo (come sul server) */
   L.signupDeadline = function (r) { var u = r && r.signup_until ? new Date(r.signup_until).getTime() : NaN; return isFinite(u) ? u : r ? L.dayStart(r, 1) : NaN; };
   L.signupClosed = function (r, now) { var u = L.signupDeadline(r); return isFinite(u) && (now == null ? Date.now() : now) > u; };

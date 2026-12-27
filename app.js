@@ -140,6 +140,7 @@
     if (!RB.S.online) main.appendChild(h('div', { class: 'off-bar' }, t('offline')));
     var sb = RB.sosBanner(); if (sb) main.appendChild(sb);
     var stb = RB.startBlock(); if (stb) main.appendChild(stb);
+    var rb = RB.rideBlock(); if (rb) main.appendChild(rb);
     var hb = RB.haltBlock(); if (hb) main.appendChild(hb);
     var lb = RB.lostBlock(); if (lb) main.appendChild(lb);
     try { RB.views[RB.ui.tab](main); } catch (e) { if (window.console) console.error(e); main.appendChild(h('div', { class: 'empty' }, h('b', null, t('e_generic')))); }
