@@ -15,7 +15,7 @@ function mk() {
   [[1, 1, [1, 2, 3]], [2, 2, [1, 2]]].forEach(x => x[2].forEach(m => signups.push({ run_id: runs[x[0]].id, member_id: ID(m), status: 'si', passengers: 0, checked_in: true })));
   signups.push({ run_id: runs[0].id, member_id: ID(1), status: 'si', passengers: 0, checked_in: false });
   signups.push({ run_id: runs[0].id, member_id: ID(2), status: 'si', passengers: 1, checked_in: false });
-  const perms = ['members_view', 'phones_view', 'personal_view', 'route_view', 'runs_edit', 'signups_manage', 'emergency_manage', 'formation_edit', 'formation_draft_view'];
+  const perms = ['members_view', 'phones_view', 'personal_view', 'route_view', 'runs_edit', 'signups_manage', 'emergency_manage', 'formation_edit', 'formation_draft_view', 'notices_manage'];
   return { me: { id: ID(1), first_name: 'Marco', last_name: 'Bianchi', title: 'presidente', perms }, profiles: [], members, runs, signups, payments: [], settings: { chapter: { name: 'Roma Chapter' } }, weather: {}, reports: [] };
 }
 
