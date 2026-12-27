@@ -543,9 +543,10 @@ t('8.0.0 Modalità Giro: durata, chi la apre, tappa raggiunta, km e navigazione'
   const now = Date.UTC(2026, 11, 27, 12), at = h => new Date(now - h * 3600000).toISOString(), r = { id: 'r', status: 'programmato', started_at: at(1), started_day: 1, run_date: at(1) };
   assert(L.rideOn(r, now)); assert(L.rideOn({ ...r, started_at: at(11.9) }, now)); assert(!L.rideOn({ ...r, started_at: at(12.1) }, now));
   assert(!L.rideOn({ ...r, status: 'concluso' }, now)); assert(!L.rideOn({ ...r, status: 'annullato' }, now)); assert(!L.rideOn({ ...r, started_at: null }, now)); assert(!L.rideOn(null, now));
-  const me = { id: 'a', title: 'socio' }, si = [{ member_id: 'a', status: 'si' }];
+  const me = { id: 'a', title: 'road_captain' }, si = [{ member_id: 'a', status: 'si' }];
   assert(L.rideMember(me, r, si)); assert(!L.rideMember(me, r, [{ member_id: 'a', status: 'forse' }])); assert(!L.rideMember(me, r, [{ member_id: 'b', status: 'si' }])); assert(!L.rideMember(null, r, si));
   assert(L.rideMember(me, { ...r, starter_id: 'a' }, [])); assert(L.rideMember(me, { ...r, formation: [{ kind: 'scopa', member_id: 'a' }] }, []));
+  const soc = { id: 'a', title: 'socio' }; assert(!L.rideMember(soc, { ...r, starter_id: 'a' }, si), 'socio semplice escluso'); assert(!L.rideGuide(soc, { ...r, starter_id: 'a' })); assert(!L.rideMember({ ...me, active: false }, r, si));
   assert(L.rideGuide({ id: 'x', title: 'presidente' }, r)); assert(L.rideGuide({ id: 'x', title: 'head_road_captain' }, r)); assert(!L.rideGuide(me, r)); assert(!L.rideGuide({ id: 'x', title: 'head_road_captain', active: false }, r));
   /* giro ad anello: partenza e arrivo coincidono */
   const A = { name: 'A', lat: 41.8, lng: 12.4 }, B = { name: 'B', lat: 41.9, lng: 12.6 }, C = { name: 'C', lat: 42.1, lng: 12.8 }, loop = [A, B, C, { ...A, name: 'Fine' }], near = p => ({ lat: p.lat + 0.002, lng: p.lng });

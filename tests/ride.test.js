@@ -1,4 +1,4 @@
-// 8.0.0: Modalità Giro. Figure: Presidente, socio iscritto, socio non iscritto, Head Road Captain. Uso: node ride.test.js [dispositivo|all]
+// 8.0.0: Modalità Giro. Figure: Presidente, Officer iscritto, Officer non iscritto, Head Road Captain, socio iscritto. Uso: node ride.test.js [dispositivo|all]
 // SHOTS=<cartella> salva le schermate
 const pw = require(process.env.PW || 'playwright');
 const assert = require('assert');
@@ -11,12 +11,12 @@ const PL = { hd: ['Harley-Davidson Store Roma', 41.77996, 12.4466], frascati: ['
 const P = (k, x) => Object.assign({ name: PL[k][0], addr: 'Piazza di prova, ' + PL[k][0], kind: 'bar', lat: PL[k][1], lng: PL[k][2], day: 1 }, x);
 
 function mk(who, o) {
-  const members = [['Paolo', 'Presidente', 'presidente'], ['Mario', 'Rossi', 'socio'], ['Anna', 'Conti', 'socio'], ['Luca', 'Gialli', 'head_road_captain']].map((n, i) => ({ id: ID(i + 1), first_name: n[0], last_name: n[1], title: n[2], active: true, phone: '3331112233' }));
-  const me = members[{ pres: 0, socio: 1, fuori: 2, hrc: 3 }[who]];
+  const members = [['Paolo', 'Presidente', 'presidente'], ['Mario', 'Rossi', 'c_photographer'], ['Anna', 'Conti', 'c_historian'], ['Luca', 'Gialli', 'head_road_captain'], ['Sara', 'Neri', 'socio']].map((n, i) => ({ id: ID(i + 1), first_name: n[0], last_name: n[1], title: n[2], active: true, phone: '3331112233' }));
+  const me = members[{ pres: 0, off: 1, fuori: 2, hrc: 3, socio: 4 }[who]];
   const run = Object.assign({ id: RID, title: '[TEST] Modalità Giro ai Castelli e Ciociaria', run_date: iso(-10), days: 1, status: 'programmato', difficulty: 'media', nav_tool: 'google', route_public: true, meeting: P('hd'), meeting_point: 'Harley-Davidson Store Roma', dest: P('hd'), destination: 'Harley-Davidson Store Roma',
     stops: [P('frascati', { time: '10:15' }), P('tivoli', { time: '11:30' }), P('subiaco', { time: '13:00' }), P('fiuggi', { time: '15:30' })], rooms: [], extras: [], installments: [], day_starts: {}, formation: [], formation_published: false, starter_id: null, started_at: iso(-10), started_by: null, started_day: 1 }, o.run);
   const perms = who === 'pres' ? ['members_view', 'phones_view', 'route_view', 'runs_edit', 'signups_manage', 'emergency_manage'] : who === 'hrc' ? ['members_view', 'route_view', 'runs_edit', 'emergency_manage'] : ['members_view'];
-  return { me: Object.assign({}, me, { perms }), profiles: [], members, runs: [run], signups: [1, 2].map(i => ({ run_id: RID, member_id: ID(i), status: 'si', passengers: 0 })), settings: { chapter: { name: 'Roma Chapter' } }, weather: {}, reports: [], acks: o.ack === false ? [] : [RID + ':1', RID + ':2'], halts: [], lost: [], sosOpen: 0 };
+  return { me: Object.assign({}, me, { perms }), profiles: [], members, runs: [run], signups: [1, 2, 5].map(i => ({ run_id: RID, member_id: ID(i), status: 'si', passengers: 0 })), settings: { chapter: { name: 'Roma Chapter' } }, weather: {}, reports: [], acks: o.ack === false ? [] : [RID + ':1', RID + ':2'], halts: [], lost: [], sosOpen: 0 };
 }
 
 async function run(dev) {
@@ -62,12 +62,12 @@ async function run(dev) {
   }
   const next = page => page.locator('#ride .rd-next b').innerText();
 
-  /* A. socio: la partenza arriva dal server mentre l'app è aperta */
-  let { ctx, page, st, log } = await login('socio', { gps: false, ack: false, run: { started_at: null, started_day: null, run_date: iso(10) } });
-  assert.equal(await page.locator('#ride,#ride-block').count(), 0); ok('A1 socio: prima della partenza niente');
+  /* A. Officer: la partenza arriva dal server mentre l'app è aperta */
+  let { ctx, page, st, log } = await login('off', { gps: false, ack: false, run: { started_at: null, started_day: null, run_date: iso(10) } });
+  assert.equal(await page.locator('#ride,#ride-block').count(), 0); ok('A1 Officer: prima della partenza niente');
   Object.assign(st.runs[0], { started_at: iso(0), started_day: 1 }); await sync(page);
   await page.waitForSelector('#start-alert.in'); await page.click('#start-ack'); await page.waitForFunction(() => !document.getElementById('start-alert')); await page.waitForSelector('#ride #ride-nav'); ok('A2 si apre da sola, dietro a «Ho visto»');
-  assert.equal(await next(page), 'Frascati centro'); assert(/10:15/.test(await page.locator('.rd-k').innerText())); await layout(page, 'socio'); await shot(page, '1-socio');
+  assert.equal(await next(page), 'Frascati centro'); assert(/10:15/.test(await page.locator('.rd-k').innerText())); await layout(page, 'Officer'); await shot(page, '1-officer');
   assert(await page.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight - 6); return !!e.closest('#ride') && document.getElementById('app').inert; }), 'app ancora toccabile'); ok('A3 schermata intera, senza scorrimento');
   const shown = await page.locator('.rd-list .rd-l').count(), more = await page.locator('.rd-more').innerText(); assert(shown === 4 ? more === '' : new RegExp(shown === 3 ? "un'altra tappa" : 'altre ' + (4 - shown) + ' tappe').test(more), shown + ' ' + more); ok('A4 tappe visibili ' + (shown + 1) + ' di 5');
   let href = await page.getAttribute('#ride-nav', 'href'); assert(/destination=41\.779960%2C12\.446600&waypoints=41\.806800/.test(href) && href.split('%7C').length === 4, href); ok('A5 Google Maps con le tappe che mancano');
@@ -100,15 +100,16 @@ async function run(dev) {
   await page.evaluate(() => RB.logout('')); await page.waitForSelector('#code'); assert.equal(await page.locator('#ride').count(), 0); ok('B5 logout: si chiude'); await ctx.close();
 
   /* C. chi non partecipa non viene disturbato; l'Head RC la apre a mano */
-  ({ ctx, page } = await login('fuori')); await sync(page); await page.waitForTimeout(200); assert.equal(await page.locator('#ride,#ride-block').count(), 0); ok('C1 socio non iscritto: niente'); await ctx.close();
+  ({ ctx, page } = await login('fuori')); await sync(page); await page.waitForTimeout(200); assert.equal(await page.locator('#ride,#ride-block').count(), 0); ok('C1 Officer non iscritto: niente'); await ctx.close();
   ({ ctx, page } = await login('hrc', { run: { started_at: null, started_day: null, run_date: iso(20) } })); await page.click('#ride-block .ride-open'); await page.waitForSelector('#ride'); assert.equal(await page.locator('#start-block').count(), 0); ok('C2 Head RC: la apre prima della partenza'); await ctx.close();
+  ({ ctx, page } = await login('socio')); await page.waitForSelector('#nx .nx-t'); await sync(page); await page.waitForTimeout(200); assert.equal(await page.locator('#ride,#ride-block').count(), 0); await page.evaluate(id => { RB.openRun(id); RB.rideOpen(id); }, RID); await page.waitForSelector('.sheet.in'); assert.equal(await page.locator('#ride,.ride-open').count(), 0); assert.equal(await page.locator('#nx-sos').count(), 1); ok('C3 socio iscritto: niente Modalità Giro, resta la card con SOS'); await ctx.close();
   /* D. casi limite */
-  ({ ctx, page } = await login('socio', { run: { route_public: false, stops: [], meeting: null, dest: null, destination: 'Frascati' } })); await page.waitForSelector('#ride'); assert.equal(await next(page), 'Frascati'); assert.equal(await page.locator('.rd-km').count(), 0); assert(/destination=Frascati$/.test(await page.getAttribute('#ride-nav', 'href'))); await layout(page, 'senza percorso'); ok('D1 percorso non condiviso: solo la destinazione'); await ctx.close();
-  ({ ctx, page } = await login('socio', { run: { nav_tool: 'none', stops: Array.from({ length: 30 }, (_, i) => ({ name: 'Sosta numero ' + (i + 1) + ' con un nome davvero molto lungo da mostrare', lat: 42 + i / 20, lng: 12.5, day: 1 })) } })); await page.waitForSelector('#ride-stops'); assert.equal(await page.locator('#ride-nav').count(), 0); await layout(page, '30 tappe'); await shot(page, '5-trenta-tappe'); ok('D2 30 tappe e navigazione disattivata'); await ctx.close();
-  ({ ctx, page } = await login('socio', { run: { meeting: null, meeting_point: '', dest: null, destination: '', stops: [] } })); await page.waitForSelector('#ride .rd-sign'); assert(/Nessuna tappa/.test(await page.locator('.rd-sign').innerText())); await layout(page, 'vuoto'); ok('D3 Run senza luoghi'); await ctx.close();
-  ({ ctx, page } = await login('socio', { run: { days: 3, started_day: 2, run_date: iso(-1450), stops: [P('frascati', { end: true }), P('tivoli', { day: 2 }), P('subiaco', { day: 2, end: true }), P('fiuggi', { day: 3 })] } })); await page.waitForSelector('#ride'); assert.equal(await next(page), 'Tivoli'); assert(/giorno 2/i.test(await page.locator('.rd-h').innerText())); assert(!/Fiuggi/.test(await page.locator('#ride').innerText())); ok('D4 più giorni: solo le tappe di oggi'); await ctx.close();
-  ({ ctx, page, st } = await login('socio')); await page.waitForSelector('#ride'); st.offline = true; await page.reload(); await page.click('#resume'); await page.waitForSelector('#ride #ride-nav'); ok('D5 senza rete: si apre dai dati salvati'); await ctx.close();
-  ({ ctx, page } = await login('socio', { run: { started_at: iso(-60 * 8), run_date: iso(-60 * 8) } })); await page.waitForSelector('#ride'); ok('D6 dopo 8 ore il giro è ancora aperto'); await ctx.close();
+  ({ ctx, page } = await login('off', { run: { route_public: false, stops: [], meeting: null, dest: null, destination: 'Frascati' } })); await page.waitForSelector('#ride'); assert.equal(await next(page), 'Frascati'); assert.equal(await page.locator('.rd-km').count(), 0); assert(/destination=Frascati$/.test(await page.getAttribute('#ride-nav', 'href'))); await layout(page, 'senza percorso'); ok('D1 percorso non condiviso: solo la destinazione'); await ctx.close();
+  ({ ctx, page } = await login('off', { run: { nav_tool: 'none', stops: Array.from({ length: 30 }, (_, i) => ({ name: 'Sosta numero ' + (i + 1) + ' con un nome davvero molto lungo da mostrare', lat: 42 + i / 20, lng: 12.5, day: 1 })) } })); await page.waitForSelector('#ride-stops'); assert.equal(await page.locator('#ride-nav').count(), 0); await layout(page, '30 tappe'); await shot(page, '5-trenta-tappe'); ok('D2 30 tappe e navigazione disattivata'); await ctx.close();
+  ({ ctx, page } = await login('off', { run: { meeting: null, meeting_point: '', dest: null, destination: '', stops: [] } })); await page.waitForSelector('#ride .rd-sign'); assert(/Nessuna tappa/.test(await page.locator('.rd-sign').innerText())); await layout(page, 'vuoto'); ok('D3 Run senza luoghi'); await ctx.close();
+  ({ ctx, page } = await login('off', { run: { days: 3, started_day: 2, run_date: iso(-1450), stops: [P('frascati', { end: true }), P('tivoli', { day: 2 }), P('subiaco', { day: 2, end: true }), P('fiuggi', { day: 3 })] } })); await page.waitForSelector('#ride'); assert.equal(await next(page), 'Tivoli'); assert(/giorno 2/i.test(await page.locator('.rd-h').innerText())); assert(!/Fiuggi/.test(await page.locator('#ride').innerText())); ok('D4 più giorni: solo le tappe di oggi'); await ctx.close();
+  ({ ctx, page, st } = await login('off')); await page.waitForSelector('#ride'); st.offline = true; await page.reload(); await page.click('#resume'); await page.waitForSelector('#ride #ride-nav'); ok('D5 senza rete: si apre dai dati salvati'); await ctx.close();
+  ({ ctx, page } = await login('off', { run: { started_at: iso(-60 * 8), run_date: iso(-60 * 8) } })); await page.waitForSelector('#ride'); ok('D6 dopo 8 ore il giro è ancora aperto'); await ctx.close();
   await browser.close(); return { res, errors };
 }
 (async () => {

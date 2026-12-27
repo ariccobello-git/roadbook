@@ -1,5 +1,5 @@
 /* Roadbook · Modalità Giro (8.0.0): durante il Run una sola schermata, senza menu e senza scorrimento.
-   Si apre da sola alla partenza a chi partecipa; chi guida e l'Head Road Captain la possono aprire anche prima.
+   Solo per l'Organizzazione. Si apre da sola alla partenza a chi partecipa; chi guida e l'Head Road Captain la possono aprire anche prima.
    La posizione serve solo a calcolare i km su questo telefono: da qui non viene inviata. */
 (function () {
   'use strict';
@@ -70,7 +70,7 @@
   }
   RB.rideOpen = function (id) {
     var r = RB.run(id), day = dayOf(r);
-    if (!day) return false;
+    if (!day || !canOpen(r)) return false;
     if (cur && cur.id === id && cur.day === day) return true;
     shut();
     save(OFF, offList().filter(function (k) { return k !== id + ':' + day; }));

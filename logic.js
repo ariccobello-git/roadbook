@@ -1239,14 +1239,16 @@
     var s = r && r.started_at ? new Date(r.started_at).getTime() : NaN, n = now == null ? Date.now() : now;
     return isFinite(s) && r.status === 'programmato' && n - s < L.RIDE.hours * 3600000;
   };
-  /* si apre da sola a chi partecipa: iscritto «Ci sono», incaricato della partenza o in formazione */
+  /* solo per l'Organizzazione: tutti i membri attivi tranne i semplici soci, come per i destinatari degli avvisi */
+  L.rideOrg = function (me) { return !!(me && me.id && me.active !== false && me.title && me.title !== 'socio'); };
+  /* si apre da sola a chi dell'Organizzazione partecipa: iscritto «Ci sono», incaricato della partenza o in formazione */
   L.rideMember = function (me, r, signups) {
-    if (!me || !me.id || !r) return false;
+    if (!r || !L.rideOrg(me)) return false;
     return r.starter_id === me.id || (signups || []).some(function (s) { return s.member_id === me.id && s.status === 'si'; }) ||
       (Array.isArray(r.formation) ? r.formation : []).some(function (f) { return f && f.member_id === me.id; });
   };
   /* chi la può aprire anche prima della partenza: chi fa partire il Run e l'Head Road Captain */
-  L.rideGuide = function (me, r) { return L.canStart(me, r) || !!(me && me.id && me.active !== false && me.title === 'head_road_captain'); };
+  L.rideGuide = function (me, r) { return L.rideOrg(me) && (L.canStart(me, r) || me.title === 'head_road_captain'); };
   /* ultima tappa raggiunta (indice in places). Si va solo avanti: dalle soste del gruppo e dalla posizione, entro 500 m.
      Una tappa oltre la prossima vale solo se è lontana da quelle già fatte: in un giro ad anello l'arrivo è anche la partenza.
      since: istante della scelta a mano, le soste precedenti non contano più */

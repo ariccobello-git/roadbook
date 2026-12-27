@@ -8,8 +8,6 @@
     soci: [
       [["Come entro nell'app?", "How do I sign in?"],
         ["Apri il link dell'invito che ti ha mandato il direttivo: entri subito. In alternativa scrivi il codice di accesso di 8 caratteri nella schermata iniziale.", "Open the invite link the board sent you and you're in. Or type your 8-character access code on the start screen."]],
-      [["Cos'è la Modalità Giro?", "What is Ride mode?"],
-        ["Alla partenza del Run, se hai risposto «Ci sono», si apre da sola una schermata con le tappe, Google Maps e SOS. La prossima tappa avanza con le soste del gruppo; per correggerla tocca il cartello delle tappe. Con «Esci dal giro» torni all'app e la riapri quando vuoi dalla Home. Usa il telefono solo da fermo.", "When the Run starts, if you answered \"I'm in\", a screen with the stops, Google Maps and SOS opens by itself. The next stop moves on with the group's stops; to correct it, tap the stops sign. \"Exit ride\" takes you back to the app and you can reopen it from Home at any time. Use your phone only when stopped."]],
       [["Ho perso il codice di accesso", "I lost my access code"],
         ["Se sei già dentro lo trovi in Profilo → Il mio codice. Altrimenti chiedi al direttivo: ti rimanda l'invito su WhatsApp.", "If you're signed in, find it under Profile → My code. Otherwise ask the board to resend the WhatsApp invite."]],
       [["Come metto l'app sulla schermata Home?", "How do I add the app to my Home Screen?"],
@@ -44,6 +42,8 @@
         ["In Profilo → Impostazioni scegli lingua, uno degli 8 colori, aspetto chiaro, scuro o automatico, e i suoni.", "Under Profile → Settings pick the language, one of 8 colours, light, dark or automatic appearance, and sounds."]]
     ],
     dir: [
+      [["Cos'è la Modalità Giro?", "What is Ride mode?"],
+        ["È riservata all'Organizzazione. Alla partenza del Run, se hai risposto «Ci sono», si apre da sola una schermata con le tappe, Google Maps e SOS. La prossima tappa avanza con le soste del gruppo; per correggerla tocca il cartello delle tappe. Con «Esci dal giro» torni all'app e la riapri quando vuoi dalla Home. Usa il telefono solo da fermo.", "It is for the Organisation only. When the Run starts, if you answered \"I'm in\", a screen with the stops, Google Maps and SOS opens by itself. The next stop moves on with the group's stops; to correct it, tap the stops sign. \"Exit ride\" takes you back to the app and you can reopen it from Home at any time. Use your phone only when stopped."]],
       [["Come creo un Run?", "How do I create a Run?"],
         ["Gestione → Nuovo Run, oppure il + nella scheda Run. Puoi copiare l'ultimo Run o partire da zero. «Salva bozza» lo tiene nascosto ai soci; «Pubblica», in fondo, lo rende visibile e l'app propone di avvisare il gruppo WhatsApp.", "Manage → New run, or the + in the Runs tab. Copy the last Run or start from scratch. \"Save draft\" keeps it hidden from members; \"Publish\", at the bottom, makes it visible and the app offers to tell the WhatsApp group."]],
       [["Ho chiuso l'app mentre scrivevo un Run: ho perso tutto?", "I closed the app while writing a Run: is it lost?"],
