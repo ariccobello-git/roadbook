@@ -38,6 +38,8 @@ async function run(devName) {
   assert(/Avvisi/.test(txt), 'P1 il Segretario non trova Avvisi'); assert(!/Importa/.test(txt), 'P1 il Segretario vede l\'importazione dei Run');
   await page.click('#x-tools .row:has-text("Avvisi")'); await page.click('#nt-new'); await page.waitForSelector('#nt-t');
   await page.fill('#nt-t', 'Assemblea dei soci'); await page.waitForFunction(() => RB.drafts.list().length === 1, null, { timeout: 5000 });
+  /* chi scrive nell'istante in cui il foglio si apre non perde la bozza */
+  assert(await page.evaluate(() => { RB.noticeEdit(null); const e = [...document.querySelectorAll('#nt-t')].pop(); e.value = 'Scritto subito'; e.dispatchEvent(new Event('input', { bubbles: true })); return new Promise(r => setTimeout(() => r(RB.drafts.list().some(d => d.title === 'Scritto subito')), 300)); }), 'P1 bozza persa se si scrive subito');
   ok('P1 Segretario: avvisi e bozze sì, Run no'); await ctx.close();
 
   /* P2. Il socio non gestisce avvisi e vede le tappe solo se il percorso è condiviso */

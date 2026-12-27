@@ -88,7 +88,8 @@
     function later() { setTimeout(save, 0); }
     function hide() { if (document.hidden) save(); }
     function stop() { off = true; clearInterval(timer); ctl.el.removeEventListener('input', later); ctl.el.removeEventListener('change', later); ctl.el.removeEventListener('click', later); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', save); }
-    setTimeout(function () { var s = snap(); base = s ? JSON.stringify(s) : ''; last = d0 ? '' : base; }, 0);
+    /* contenuto iniziale letto subito: rimandarlo perderebbe la bozza di chi scrive appena il foglio si apre */
+    var s0 = snap(); base = s0 ? JSON.stringify(s0) : ''; last = d0 ? '' : base;
     timer = setInterval(save, 1500);
     ctl.el.addEventListener('input', later); ctl.el.addEventListener('change', later); ctl.el.addEventListener('click', later);
     document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', save);
