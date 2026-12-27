@@ -308,7 +308,7 @@ t('scena meteo e consigli moto', ()=>{
 });
 t('dashboard e report', ()=>{
   const R=L.report, y=new Date().getFullYear(), d=(m,dd)=>new Date(Date.UTC(y,m,dd,8)).toISOString();
-  const runs=[{id:'a',title:'Uno',run_date:d(0,10),km:100,status:'concluso',max_participants:10,days:1},{id:'b',title:'Due',run_date:d(1,10),km:50,status:'concluso',days:1},{id:'c',title:'Annullato',run_date:d(2,10),km:999,status:'annullato'},{id:'z',title:'Prossimo',run_date:new Date(Date.now()+5*86400000).toISOString(),km:80,status:'programmato'},{id:'old',title:'Vecchio',run_date:new Date(Date.UTC(y-1,5,1)).toISOString(),km:10,status:'concluso'}];
+  const runs=[{id:'a',title:'Uno',run_date:d(0,10),km:100,status:'concluso',max_participants:10,days:1},{id:'b',title:'Due',run_date:d(1,10),km:50,status:'concluso',days:1},{id:'c',title:'Annullato',run_date:d(2,10),km:999,status:'annullato'},{id:'z',title:'Prossimo',run_date:new Date(Math.min(Date.now()+5*86400000,Date.UTC(y,11,31,22,59))).toISOString(),km:80,status:'programmato'},{id:'old',title:'Vecchio',run_date:new Date(Date.UTC(y-1,5,1)).toISOString(),km:10,status:'concluso'}];
   const members=[{id:'m1',first_name:'Ada',last_name:'Blu',title:'socio',active:true,phone:'1'},{id:'m2',first_name:'Bo',last_name:'Rossi',title:'officer',active:true},{id:'m3',first_name:'Cy',last_name:'Neri',title:'socio',active:false}];
   const signups=[{run_id:'a',member_id:'m1',status:'si',passengers:1,checked_in:true},{run_id:'a',member_id:'m2',status:'si',passengers:0,checked_in:false},{run_id:'a',member_id:'m3',status:'forse'},{run_id:'b',member_id:'m1',status:'si',passengers:0,checked_in:true}];
   const ctx={runs,signups,members,titleName:k=>k.toUpperCase()};
@@ -362,7 +362,7 @@ t('secondo livello: GPX, QR, statistiche', () => {
 t('partenza del Run: chi, quando, avviso', () => {
   const H = 3600000, T = Date.UTC(2030, 4, 5, 8, 0), r = { id: 'r1', run_date: new Date(T).toISOString(), status: 'programmato', starter_id: 'inc' };
   assert.ok(L.canStart({ id: 'd', title: 'direttore' }, r)); assert.ok(L.canStart({ id: 'v', title: 'vice_direttore' }, r)); assert.ok(L.canStart({ id: 'a', title: 'admin' }, r));
-  assert.ok(L.canStart({ id: 'inc', title: 'socio' }, r)); assert.ok(!L.canStart({ id: 'x', title: 'socio' }, r)); assert.ok(!L.canStart({ id: 'x', title: 'presidente' }, r));
+  assert.ok(L.canStart({ id: 'inc', title: 'socio' }, r)); assert.ok(!L.canStart({ id: 'x', title: 'socio' }, r)); assert.ok(L.canStart({ id: 'p', title: 'presidente' }, r)); assert.ok(!L.canStart({ id: 'x', title: 'head_road_captain' }, r));
   assert.ok(!L.canStart({ id: 'd', title: 'direttore', active: false }, r)); assert.ok(!L.canStart(null, r)); assert.ok(!L.canStart({ id: 'x', title: 'socio' }, { starter_id: null }));
   assert.strictEqual(L.startPhase(r, T - 3 * H), null); assert.strictEqual(L.startPhase(r, T - 2 * H), 'early'); assert.strictEqual(L.startPhase(r, T - H / 2 - 1), 'early');
   assert.strictEqual(L.startPhase(r, T - H / 2), 'banner'); assert.strictEqual(L.startPhase(r, T + 12 * H), 'banner'); assert.strictEqual(L.startPhase(r, T + 12 * H + 1), null);

@@ -21,7 +21,7 @@
   function dwrite(a) { try { if (a.length) localStorage.setItem(dkey(), JSON.stringify(a)); else localStorage.removeItem(dkey()); } catch (e) {} }
   RB.drafts = {
     /* chi ha perso il permesso di gestire Run e avvisi non vede più le sue bozze */
-    list: function () { return RB.can('runs_edit') ? dread().sort(function (a, b) { return b.at - a.at; }) : []; },
+    list: function () { return RB.can('runs_edit') || RB.can('notices_manage') ? dread().sort(function (a, b) { return b.at - a.at; }) : []; },
     get: function (id) { return dread().filter(function (d) { return d.id === id; })[0] || null; },
     put: function (d) { var a = dread().filter(function (x) { return x.id !== d.id; }); a.unshift(d); dwrite(a.slice(0, MAXD)); },
     drop: function (id) { dwrite(dread().filter(function (x) { return x.id !== id; })); }

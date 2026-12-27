@@ -31,7 +31,7 @@
     add(true, t('sos_title'), 'alert', function () { RB.emergencyForm(); });
     add(true, t('sa_prefs'), 'edit', function () { RB.prefSheet(); });
     add(RB.can('runs_edit'), t('new_run'), 'plus', function () { RB.newRun(); });
-    add(RB.can('runs_edit'), t('x2_notices'), 'quote', function () { RB.noticesManage(); }, t('x2_notices_d'));
+    add(RB.can('notices_manage'), t('x2_notices'), 'quote', function () { RB.noticesManage(); }, t('x2_notices_d'));
     add(RB.can('signups_manage'), t('req_title'), 'soci', function () { RB.reqSheet(); });
     add(RB.can('members_edit'), t('add_member'), 'soci', function () { RB.memberForm(null); });
     add(RB.can('profiles_manage'), t('profiles'), 'dir', function () { RB.profilesSheet(); }, t('profiles_sub'));

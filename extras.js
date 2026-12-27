@@ -262,10 +262,8 @@
     if (RB.can('members_view')) l.appendChild(RB.row({ lead: RB.icon('chart'), title: t('rp_ch'), sub: t('rp_ch_d'), id: 'x-ch-report', onclick: function () { RB.chapterReport(); } }));
     if (RB.duesCanSee()) l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('du_manage'), sub: t('du_manage_d'), id: 'x-dues', onclick: function () { RB.duesSheet(); } }));
     l.appendChild(RB.row({ lead: RB.icon('help'), title: t('help_title'), sub: t('help_sub'), id: 'x-help-row', onclick: function () { RB.helpSheet(); } }));
-    if (RB.can('runs_edit')) {
-      l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('x2_notices'), sub: t('x2_notices_d'), onclick: function () { RB.noticesManage(); } }));
-      l.appendChild(RB.row({ lead: RB.icon('file'), title: t('x2_import'), sub: t('x2_import_d'), onclick: function () { RB.runImport(); } }));
-    }
+    if (RB.can('notices_manage')) l.appendChild(RB.row({ lead: RB.icon('quote'), title: t('x2_notices'), sub: t('x2_notices_d'), onclick: function () { RB.noticesManage(); } }));
+    if (RB.can('runs_edit')) l.appendChild(RB.row({ lead: RB.icon('file'), title: t('x2_import'), sub: t('x2_import_d'), onclick: function () { RB.runImport(); } }));
     root.appendChild(RB.secT(t('x2_tools'))); root.appendChild(l);
   };
 

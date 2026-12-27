@@ -63,7 +63,7 @@
       [["Come preparo la formazione?", "How do I set up the formation?"],
         ["Gestione → Formazione: assegni road captain, safety e scopa, poi pubblichi. I soci la vedono nel Run.", "Manage → Formation: assign road captains, safety and sweep, then publish. Members see it in the Run."]],
       [["Come faccio partire il Run?", "How do I start the Run?"],
-        ["L'incaricato della partenza, il direttore o il vice toccano «Fai partire» nel Run. Tutti i soci ricevono la notifica.", "The person in charge of the start, the director or the deputy tap \"Start\" in the Run. All members get a notification."]],
+        ["L'incaricato della partenza, il presidente, il direttore o il vice toccano «Fai partire» nel Run. Tutti i soci ricevono la notifica.", "The person in charge of the start, the president, the director or the deputy tap \"Start\" in the Run. All members get a notification."]],
       [["Un socio si è perso: cosa devo fare?", "A member got lost: what should I do?"],
         ["Capogruppo e safety ricevono l'avviso con la sosta proposta: chiamate il socio e confermate la sosta. Con «Segui su WhatsApp» aprite la chat dove arriva il suo viaggio di Google Maps. Direttore e vice sono informati e intervengono solo se serve.", "Road captain and safety get the alert with a suggested stop: call the member and confirm the stop. \"Follow on WhatsApp\" opens the chat where their Google Maps trip arrives. Director and deputy are informed and step in only if needed."]],
       [["Dove vedo le emergenze aperte?", "Where do I see open emergencies?"],

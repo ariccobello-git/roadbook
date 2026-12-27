@@ -11,12 +11,14 @@ const DAY = 86400000;
 function backend(page, log, who) {
   const members = [['Laura', 'Verdi', 'direttore'], ['Mario', 'Rossi', 'socio']].map((n, i) => ({ id: ID(i + 1), first_name: n[0], last_name: n[1], title: n[2], active: true, phone: '33300000' + i }));
   const staff = who !== 'socio';
-  const me = staff ? { id: ID(1), first_name: 'Laura', last_name: 'Verdi', title: 'direttore', active: true, perms: ['members_view', 'phones_view', 'route_view', 'runs_edit', 'formation_edit', 'signups_manage', 'payments_manage', 'settings_edit'] }
+  const me = staff ? { id: ID(1), first_name: 'Laura', last_name: 'Verdi', title: 'direttore', active: true, perms: ['members_view', 'phones_view', 'route_view', 'runs_edit', 'formation_edit', 'signups_manage', 'payments_manage', 'settings_edit', 'notices_manage'] }
     : { id: ID(2), first_name: 'Mario', last_name: 'Rossi', title: 'socio', active: true, perms: ['members_view'] };
   const now = Date.now(), iso = d => new Date(now + d).toISOString();
+  /* tra 5 giorni ma entro l'anno in corso: report e quote contano per anno (a fine dicembre il test falliva) */
+  const soon = Math.min(5 * DAY, Date.UTC(new Date().getFullYear(), 11, 31, 22, 30) - now);
   const base = { days: 1, stops: [], dest: null, rooms: [], extras: [], installments: [], formation: [], formation_published: false, difficulty: 'media', nav_tool: 'google', started_at: null };
   const st = { me, profiles: [{ key: 'direttore', name: 'Direttore', perms: [], builtin: true, in_direttivo: true, rank: 2 }, { key: 'socio', name: 'Socio', perms: ['members_view'], builtin: true, in_direttivo: false, rank: 7 }], members, settings: { chapter: { name: 'Roma Chapter' } }, acks: [], halts: [], lost: [], payments: [],
-    runs: [Object.assign({}, base, { id: ID(50), title: 'Giro dei Castelli', run_date: iso(5 * DAY), status: 'programmato', meeting: { name: 'Fungo EUR', addr: 'Roma', kind: 'altro', lat: 41.83, lng: 12.47 }, meeting_point: 'Fungo EUR', fee: '30', max_participants: 20 }),
+    runs: [Object.assign({}, base, { id: ID(50), title: 'Giro dei Castelli', run_date: iso(soon), status: 'programmato', meeting: { name: 'Fungo EUR', addr: 'Roma', kind: 'altro', lat: 41.83, lng: 12.47 }, meeting_point: 'Fungo EUR', fee: '30', max_participants: 20 }),
       Object.assign({}, base, { id: ID(51), title: 'Lago di Bracciano', run_date: iso(-20 * DAY), status: 'concluso', meeting: null }),
       Object.assign({}, base, { id: ID(52), title: 'Bozza Abruzzo', run_date: iso(30 * DAY), status: 'bozza', meeting: null })],
     signups: [{ run_id: ID(50), member_id: ID(2), status: 'si', passengers: 0 }, { run_id: ID(50), member_id: ID(1), status: 'si', passengers: 0 }, { run_id: ID(51), member_id: ID(2), status: 'si', passengers: 0 }, { run_id: ID(51), member_id: ID(1), status: 'si', passengers: 0 }] };

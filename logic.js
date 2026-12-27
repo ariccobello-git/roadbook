@@ -4,14 +4,14 @@
   var L = {};
 
   /* permessi dei profili di accesso (stessi nomi e stesse dipendenze del database) */
-  L.PERMS = ['members_view', 'phones_view', 'personal_view', 'route_view', 'formation_draft_view', 'runs_edit', 'formation_edit', 'signups_manage', 'photos_moderate', 'members_edit', 'settings_edit', 'profiles_manage', 'reports_view', 'emergency_manage', 'payments_manage', 'route_author', 'review_approve'];
+  L.PERMS = ['members_view', 'phones_view', 'personal_view', 'route_view', 'formation_draft_view', 'runs_edit', 'formation_edit', 'signups_manage', 'photos_moderate', 'members_edit', 'settings_edit', 'profiles_manage', 'reports_view', 'emergency_manage', 'payments_manage', 'route_author', 'review_approve', 'notices_manage'];
   L.PERM_DEPS = {
     runs_edit: ['route_view'], formation_edit: ['formation_draft_view', 'members_view'], signups_manage: ['members_view'],
     members_edit: ['members_view', 'phones_view', 'personal_view'],
     emergency_manage: ['members_view', 'phones_view', 'personal_view'],
     payments_manage: ['members_view', 'personal_view', 'reports_view'],
     route_author: ['runs_edit', 'route_view', 'members_view'], review_approve: ['route_view', 'formation_draft_view', 'members_view'],
-    phones_view: ['members_view'], personal_view: ['members_view'], profiles_manage: ['members_view'], reports_view: ['members_view']
+    phones_view: ['members_view'], personal_view: ['members_view'], profiles_manage: ['members_view'], reports_view: ['members_view'], notices_manage: ['members_view']
   };
   /* revisione di percorso e formazione: stato per sezione e rilascio a direttivo/operativo */
   L.reviewOf = function (run) {
@@ -1182,8 +1182,9 @@
     return { meeting: g.fromMyLocation ? null : pts[0], stops: (g.fromMyLocation ? [pts[0]] : []).concat(mid).slice(0, lim), dest: pts[n - 1], dropped: Math.max(0, mid.length + (g.fromMyLocation ? 1 : 0) - lim) };
   };
 
-  /* partenza del Run: la fanno Direttore, Vice direttore, Amministratore o l'incaricato scelto nel Run */
-  L.START_TITLES = ['admin', 'direttore', 'vice_direttore'];
+  /* partenza del Run: la fanno Presidente, Direttore, Vice direttore, Amministratore o l'incaricato scelto nel Run */
+  L.START_TITLES = ['admin', 'presidente', 'direttore', 'vice_direttore'];
+  L.LOST_GUIDES = ['admin', 'direttore', 'vice_direttore'];
   L.canStart = function (me, r) {
     return !!(me && me.id && r && me.active !== false && (L.START_TITLES.indexOf(me.title) >= 0 || (r.starter_id && me.id === r.starter_id)));
   };
@@ -1298,7 +1299,7 @@
     if ((r.starter_id && me.id === r.starter_id) || me.title === 'head_road_captain') return true;
     return (Array.isArray(r.formation) ? r.formation : []).some(function (f) { return f && f.member_id === me.id && (f.kind === 'road_captain' || f.kind === 'safety'); });
   };
-  L.lostGuide = function (me, r) { return L.lostActor(me, r) || (!!me && me.active !== false && L.START_TITLES.indexOf(me.title) >= 0 && !!r); };
+  L.lostGuide = function (me, r) { return L.lostActor(me, r) || (!!me && me.active !== false && L.LOST_GUIDES.indexOf(me.title) >= 0 && !!r); };
   L.lostActive = function (x) { return !!x && (x.status === 'open' || x.status === 'sent'); };
   L.LOST = { arriveKm: 0.2, atStopKm: 0.5, kmh: 50 };
   /* sosta da proporre: la tappa dove il gruppo è fermo (entro 500 m dalla sosta in corso), altrimenti la tappa che chiude
