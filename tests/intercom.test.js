@@ -39,13 +39,13 @@ const FAKE_RTC = () => {
     addTransceiver() { const t = { mid: null, sender: { replaceTrack: () => Promise.resolve() } }; this.tr.push(t); return t; }
     createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0' }); } createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0' }); }
     setLocalDescription(d) { this.localDescription = d; this.tr.forEach((t, i) => { t.mid = String(i); }); return Promise.resolve(); }
-    setRemoteDescription() { setTimeout(() => { this.connectionState = 'connected'; if (this.onconnectionstatechange) this.onconnectionstatechange(); }, 20); return Promise.resolve(); }
+    setRemoteDescription(d) { if (d.type === 'offer' && this.ontrack) { const o = (window._ac = window._ac || new AudioContext()).createMediaStreamDestination().stream.getAudioTracks()[0]; for (let i = 0; i < 12; i++) this.ontrack({ transceiver: { mid: String(i) }, track: o.clone() }); } setTimeout(() => { this.connectionState = 'connected'; if (this.onconnectionstatechange) this.onconnectionstatechange(); }, 20); return Promise.resolve(); }
     getStats() { return Promise.resolve(new Map([['a', { type: 'outbound-rtp', packetsSent: ++this.sent }]])); } close() { this.connectionState = 'closed'; }
   }
   window.RTCPeerConnection = PC;
   const g = () => { const t = new EventTarget(); Object.assign(t, { muted: false, kind: 'audio', stop() {}, clone() { return t; } }); return Promise.resolve({ getAudioTracks: () => [t] }); };
-  if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {} });
-  navigator.mediaDevices.getUserMedia = g;
+  /* sul prototipo: WebKit può ricreare navigator.mediaDevices e perdere quanto scritto sull'oggetto */
+  const md = { getUserMedia: g }; Object.defineProperty(Navigator.prototype, 'mediaDevices', { configurable: true, get: () => md });
 };
 /* regola di Safari: play() riesce solo in un tocco o su un elemento già sbloccato da un tocco (evaluate di Playwright non conta) */
 const SAFARI = () => { let T = 0; addEventListener('click', e => { if (e.isTrusted) T = performance.now(); }, true); const P = HTMLMediaElement.prototype, play = P.play;
@@ -89,7 +89,7 @@ async function run(dev) {
   const base = Object.assign({}, pw.devices[dev]), bn = base.defaultBrowserType || 'chromium'; delete base.defaultBrowserType;
   const engine = NATIVE ? bn : 'chromium', VOICE = engine === 'chromium';
   const browser = await pw[engine].launch(VOICE ? { args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } : {});
-  const errors = [], res = [], ok = n => { res.push(n); if (process.env.V) console.log(dev, n); }, W = { run: false }, socks = new Set(), pres = {}; let ref = 0;
+  const errors = [], res = [], ok = n => { res.push(n); if (process.env.V) console.log(dev, n); }, W = { run: false }, socks = new Set(), pres = {}, phones = []; let ref = 0;
   await server(W); await rules(W); ok('0 regole del server');
   if (VOICE) { const sp = await browser.newPage(); await sp.goto(BASE + 'manifest.webmanifest'); await sp.evaluate('(' + SFU_PAGE + ')()'); sfuCall = (s, op, b) => sp.evaluate(a => window.sfu(...a), [s, op, b]); }
   const shot = async (p, n) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + n + '-' + dev.replace(/\W+/g, '_') + '.png' }); };
@@ -104,7 +104,7 @@ async function run(dev) {
   }
   async function phone(i, o = {}) {
     const ctx = await browser.newContext(Object.assign({}, base, { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' }, VOICE ? { permissions: ['microphone'] } : {}));
-    const page = await ctx.newPage(); page.setDefaultTimeout(15000);
+    const page = await ctx.newPage(); page.setDefaultTimeout(15000); phones.push(page);
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '' })); await page.routeWebSocket(/realtime/, realtime);
     const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     await page.route('**/functions/v1/intercom', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ headers: H }); const x = await handler(new Request('http://f', { method: 'POST', body: r.request().postData() })); await r.fulfill({ status: x.status, contentType: 'application/json', headers: H, body: await x.text() }).catch(() => {}); });
@@ -115,7 +115,7 @@ async function run(dev) {
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load|favicon|net::|CORS request|Navigated away|access control checks/.test(m.text())) errors.push(m.text()); });
     await page.goto(BASE); await page.fill('#code', CODE(i)); await page.click('button.btn.pri'); await page.waitForSelector('#h-ic'); return page;
   }
-  const has = (p, s, sel = 'body') => p.waitForFunction(([s, q]) => { const e = document.querySelector(q); return e && e.innerText.includes(s); }, [s, sel]).catch(async () => { await shot(p, 'ko'); throw new Error('manca «' + s + '» in ' + sel + ': ' + (await p.evaluate(q => (document.querySelector(q) || document.body).innerText, sel)).slice(0, 400)); });
+  const has = (p, s, sel = 'body') => p.waitForFunction(([s, q]) => { const e = document.querySelector(q); return e && e.innerText.includes(s); }, [s, sel]).catch(async () => { await shot(p, 'ko'); throw new Error('manca «' + s + '» in ' + sel + ': ' + (await p.evaluate(q => (document.querySelector(q) || document.body).innerText, sel)).slice(0, 400) + ' · altri: ' + (await Promise.all(phones.map(x => x.evaluate(() => (document.querySelector('#ic') || {}).innerText).catch(() => '')))).join(' | ').replace(/\n/g, ' ')); });
   const dis = (p, k, c = '#ic') => p.locator(c + ' [data-ic=' + k + ']').isDisabled();
   /* voci che si sentono davvero dagli altoparlanti */
   const heard = p => p.evaluate(async () => { const c = window._c || (window._c = new AudioContext()); await c.resume(); const L = [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => { const s = c.createMediaStreamSource(x.srcObject), m = c.createAnalyser(); m.fftSize = 32768; s.connect(m); return [x, m, s]; }); await new Promise(r => setTimeout(r, 1300)); let n = 0; for (const [x, m, s] of L) { const w = new Float32Array(32768); m.getFloatTimeDomainData(w); s.disconnect(); if (Math.sqrt(w.reduce((q, y) => q + y * y, 0) / w.length) > .004 && !x.paused) n++; } return n; });
