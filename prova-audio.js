@@ -1,5 +1,6 @@
 /* Roadbook · prova audio per l'Intercom (pagina temporanea, separata dall'app: non legge e non scrive dati del Chapter).
    Telefono = quello in moto; base = l'altro dispositivo, che manda dei bip e misura la voce ricevuta.
+   Voce tra due telefoni: la prima forma dell'Intercom, con il microfono che si apre e si chiude a tocchi.
    La voce passa direttamente tra i due dispositivi; Supabase Realtime serve solo a farli incontrare. */
 (function () {
   'use strict';
@@ -22,7 +23,7 @@
     for (i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'object' ? c : document.createTextNode(c)); });
     return e;
   }
-  function show() { main.textContent = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) main.appendChild(arguments[i]); main.appendChild(h('p', { class: 'rel' }, 'Prova audio 1')); window.scrollTo(0, 0); }
+  function show() { main.textContent = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) main.appendChild(arguments[i]); main.appendChild(h('p', { class: 'rel' }, 'Prova audio 2')); window.scrollTo(0, 0); }
   function btn(txt, cls, fn, id) { return h('button', { type: 'button', class: 'btn ' + cls, id: id, onclick: fn }, txt); }
 
   /* ---------- incontro tra i due dispositivi ---------- */
@@ -242,10 +243,92 @@
     if (S.i >= STEPS.length) done(); else intro();
   }
 
+  /* ========== VOCE TRA DUE TELEFONI ========== */
+  function talk(code, host) {
+    var pc = null, dc = null, sender = null, mic = null, busy = false, blocked = false, err = '', offer = null, since = 0, peer = { mic: false, blocked: false }, ever = false;
+    var link = h('span', { class: 'chip wa', id: 't-state' }), who = h('div', { class: 'who', id: 't-who', role: 'status' }), big = h('button', { type: 'button', class: 'talk', id: 't-mic', onclick: toggle }), msg = h('p', { class: 'sm', role: 'alert', id: 't-msg' }), invite = h('div');
+    function up() { return pc && pc.connectionState === 'connected'; }
+    function tell() { if (dc && dc.readyState === 'open') dc.send(JSON.stringify({ mic: !!mic, blocked: blocked })); }
+    function paint() {
+      var ok = up();
+      link.className = 'chip ' + (ok ? 'ok' : 'wa'); link.textContent = ok ? 'Collegati' : ever ? 'Mi ricollego…' : 'Aspetto l\'altro telefono…';
+      who.className = 'who' + (ok && peer.mic ? ' on' : '');
+      who.textContent = !ok ? '' : peer.blocked ? '🔇 L\'altro ha il microfono bloccato' : peer.mic ? 'L\'altro telefono sta parlando' : 'L\'altro telefono ascolta';
+      big.disabled = !ok && !mic || busy; big.className = 'talk' + (mic ? ' on' : ''); big.setAttribute('aria-pressed', mic ? 'true' : 'false');
+      big.textContent = busy ? 'Apro il microfono…' : mic ? 'Stai parlando. Tocca per chiudere' : 'Tocca per parlare';
+      msg.textContent = err || (blocked ? 'Microfono in pausa: il telefono lo sta usando per altro. Quando è libero, tocca per parlare.' : !ok && since && Date.now() - since > 20000 ? 'Il collegamento non riesce. Metti i due telefoni sullo stesso Wi-Fi.' : '');
+      invite.hidden = ever;
+    }
+    function closeMic(b) { if (mic) { mic.onmute = mic.onended = null; mic.stop(); mic = null; } if (sender) sender.replaceTrack(null).catch(function () {}); blocked = !!b; tell(); paint(); }
+    function toggle() {
+      if (busy) return;
+      if (mic) { closeMic(); return; }
+      busy = true; err = ''; paint();
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (s) {
+        var t = mic = s.getAudioTracks()[0]; blocked = false; busy = false;
+        /* telefonata o altra app: il sistema blocca il microfono e l'intercom lo chiude da solo */
+        t.onmute = function () { setTimeout(function () { if (mic === t && t.muted) closeMic(true); }, 700); };
+        t.onended = function () { if (mic === t) closeMic(true); };
+        tell(); paint();
+        return sender ? sender.replaceTrack(t) : null;
+      }).catch(function (e) {
+        busy = false;
+        if (e.name === 'NotAllowedError') err = 'Permesso del microfono negato: consentilo e riprova.'; else blocked = true;
+        tell(); paint();
+      });
+    }
+    function play() { var x = au.play(); if (x) x.catch(function () {}); }
+    function setup(p) {
+      p.ontrack = function (e) { au.srcObject = new MediaStream([e.track]); play(); };
+      p.onconnectionstatechange = function () { if (p !== pc) return; if (up()) { ever = true; since = 0; } else peer = { mic: false, blocked: false }; paint(); };
+    }
+    function channel(c) { dc = c; c.onopen = tell; c.onmessage = function (e) { peer = JSON.parse(e.data); paint(); }; }
+    function sendSdp(p, t, id) { return gathered(p).then(function () { if (p === pc) send({ t: t, id: id, sdp: p.localDescription.sdp }); }); }
+    var send = signal('voce-' + code, function (m) {
+      var p;
+      if (!since && !up()) since = Date.now();
+      if (host && m.t === 'hello' && !up() && (!offer || Date.now() - offer.at > 8000)) {
+        if (pc) pc.close();
+        p = pc = new RTCPeerConnection(ICE); offer = { id: String(Date.now()), at: Date.now() }; setup(p); channel(p.createDataChannel('d'));
+        sender = p.addTransceiver('audio', { direction: 'sendrecv' }).sender; if (mic) sender.replaceTrack(mic);
+        p.createOffer().then(function (o) { return p.setLocalDescription(o); }).then(function () { return sendSdp(p, 'offer', offer.id); });
+      } else if (host && m.t === 'answer' && offer && m.id === offer.id && pc.signalingState === 'have-local-offer') pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(function () {});
+      else if (!host && m.t === 'offer') {
+        if (pc) pc.close();
+        p = pc = new RTCPeerConnection(ICE); setup(p); p.ondatachannel = function (e) { channel(e.channel); };
+        p.setRemoteDescription({ type: 'offer', sdp: m.sdp }).then(function () {
+          var x = p.getTransceivers()[0]; x.direction = 'sendrecv'; sender = x.sender; if (mic) sender.replaceTrack(mic);
+          return p.createAnswer();
+        }).then(function (a) { return p.setLocalDescription(a); }).then(function () { return sendSdp(p, 'answer', m.id); }).catch(function () {});
+      }
+    }, function (ok, why) { if (!ok) { err = 'Collegamento non riuscito ' + why; paint(); } });
+    setInterval(function () { if (!host && !up()) send({ t: 'hello' }); paint(); }, 2000);
+    function awake() { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(function () {}); }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { awake(); if (au.srcObject && au.paused) play(); } });
+    awake();
+    if (host) {
+      var url = location.origin + location.pathname + '?t=' + code, qr = h('div', { class: 'qr', id: 't-qr', 'data-url': url }), q = window.qrcode(0, 'M');
+      q.addData(url); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+      invite.appendChild(h('div', { class: 'card' }, h('p', { class: 'sm' }, 'Con l\'altro telefono inquadra questo codice, oppure scrivi le 6 cifre.'), qr, h('div', { class: 'code', id: 't-code' }, code)));
+      if (navigator.share) invite.appendChild(btn('Manda il link all\'altro telefono', 'sec', function () { navigator.share({ title: 'Intercom', url: url }).catch(function () {}); }));
+    }
+    paint();
+    show(h('div', { class: 'st' }, link), invite, who, big, msg, h('p', { class: 'sm' }, 'Se i telefoni sono vicini l\'audio fischia: usateli in stanze diverse o con le cuffie.'), btn('Esci', 'ghost', function () { location.href = location.pathname; }, 't-exit'));
+  }
+
   /* ---------- scelta iniziale ---------- */
   function start() {
-    var c = (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, '').slice(0, 6);
+    var par = new URLSearchParams(location.search), digits = function (x) { return (x || '').replace(/\D/g, '').slice(0, 6); };
     if (!window.RTCPeerConnection || !navigator.mediaDevices) { show(h('h1', null, 'Prova audio'), h('p', null, 'Questo browser non permette la prova. Usa Safari su iPhone o Chrome su Android e PC.')); return; }
+    if (par.has('c') || par.has('prove')) { tests(digits(par.get('c'))); return; }
+    var c = digits(par.get('t')), inp = h('input', { class: 'num', id: 't-in', inputmode: 'numeric', maxlength: '6', 'aria-label': 'Codice', placeholder: 'Codice', value: c || null }), err = h('p', { class: 'sm', role: 'alert' });
+    var join = btn('Entra', c ? 'pri' : 'sec', function () { var v = digits(inp.value); if (v.length !== 6) { err.textContent = 'Il codice ha 6 cifre.'; return; } talk(v, false); }, 't-join');
+    show(h('h1', null, 'Intercom, prova a voce'),
+      c ? null : h('div', { class: 'card' }, h('h2', null, 'Primo telefono'), h('p', { class: 'sm' }, 'Mostra il codice per far entrare l\'altro.'), btn('Inizia', 'pri', function () { talk(String(Math.floor(100000 + Math.random() * 900000)), true); }, 't-host')),
+      h('div', { class: 'card' }, h('h2', null, 'Secondo telefono'), h('p', { class: 'sm' }, 'Scrivi il codice che vedi sul primo.'), inp, err, join),
+      c ? null : btn('Prove misurate', 'ghost', function () { tests(''); }, 'go-tests'));
+  }
+  function tests(c) {
     var inp = h('input', { class: 'num', id: 'code', inputmode: 'numeric', maxlength: '6', 'aria-label': 'Codice', placeholder: 'Codice', value: c || null }), err = h('p', { class: 'sm', role: 'alert' });
     var join = btn('Collega', c ? 'pri' : 'sec', function () { var v = inp.value.replace(/\D/g, ''); if (v.length !== 6) { err.textContent = 'Il codice ha 6 cifre.'; return; } base(v); }, 'go-base');
     var other = h('div', { class: 'card' }, h('h2', null, 'Altro dispositivo'), h('p', { class: 'sm' }, 'PC, tablet o un secondo telefono: scrivi il codice che vedi sul telefono in moto.'), inp, err, join);
