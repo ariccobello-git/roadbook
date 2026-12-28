@@ -24,7 +24,9 @@
     }
     if (ctx.state !== 'running') ctx.resume().catch(function () {});
     players.forEach(function (x) { if (idle(x)) { x.srcObject = hush; x.play().catch(function () {}); x.pause(); x.srcObject = null; } });
-    playAll();
+    /* nel tocco il permesso c'è: l'avviso sparisce subito, perché Safari conferma play() solo quando arriva la voce */
+    players.forEach(function (x) { x.ko = false; });
+    playAll(); paint();
   }
   function idle(x) { return !x.srcObject; }
   function play(x) { x.play().then(function () { if (x.ko) { x.ko = false; paint(); } }, function (e) { if (e.name === 'NotAllowedError' && !idle(x) && !x.ko) { x.ko = true; paint(); } }); }
