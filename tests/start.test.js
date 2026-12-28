@@ -87,7 +87,7 @@ async function run(devName) {
     const ctx = await browser.newContext(Object.assign({}, opts, { locale: 'it-IT', timezoneId: 'Europe/Rome', geolocation: { latitude: 41.85, longitude: 12.6, accuracy: 15 }, permissions: ['geolocation'] }));
     const page = await ctx.newPage(), log = [];
     await page.route('**/router.project-osrm.org/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ duration: 1500, distance: 21000 }] }), headers: { 'access-control-allow-origin': '*' } }));
-    await page.addInitScript(() => { try { localStorage.setItem('rb.tour', '1'); } catch (e) {} });
+    await page.addInitScript(() => { try { localStorage.setItem('rb.tour', '1'); /* la Modalità Giro ha le sue prove in ride.test.js: qui è già stata chiusa */ localStorage.setItem('rb.rideoff', JSON.stringify([1, 2].map(d => '00000000-0000-4000-8000-000000000050:' + d))); } catch (e) {} });
     page.on('pageerror', e => errors.push(devName + ' pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|net::ERR|CORS request did not succeed/.test(m.text())) errors.push(devName + ' console: ' + m.text()); });
     const st = backend(page, who, started, log, multi, sign);
@@ -110,6 +110,7 @@ async function run(devName) {
   assert((await page.locator('.sheet.in:has(.ask)').last().innerText()).includes('Far partire')); await ask(page).locator('.btn.sec').click(); await page.waitForTimeout(400);
   assert(!log.some(l => l.fn === 'rc_run_start'), 'A2 Annulla ha fatto partire'); ok('A2 Sei sicuro: Annulla non fa partire');
   await page.click('#start-block .start-btn'); await page.waitForSelector('.sheet.in .ask'); await ask(page).locator('.btn.pri').click();
+  await page.click('#ride-exit'); /* chi fa partire si ritrova nella Modalità Giro */
   await page.waitForFunction(() => !document.getElementById('start-block'), null, { timeout: 6000 }).catch(() => { throw new Error('A3 pulsantone ancora visibile'); });
   assert.equal(log.filter(l => l.fn === 'rc_run_start').length, 1); assert.equal(log.find(l => l.fn === 'rc_run_start').body.p_id, ID(50));
   await page.waitForSelector('.run .chip:has-text("In corso")', { state: 'attached' }); /* su schermi bassi le etichette sono nascoste per scelta */ assert.equal(await page.locator('#start-alert').count(), 0, 'A3 avviso a chi ha fatto partire'); ok('A3 partenza, stato In corso, nessun avviso a chi parte');
@@ -143,6 +144,7 @@ async function run(devName) {
   await page.waitForSelector('#start-block .start-btn[data-day="2"]');
   assert(/giorno 2/i.test(await page.locator('#start-block').innerText()), devName + ' manca giorno 2'); ok('D1 pulsantone del giorno 2');
   await page.click('#start-block .start-btn'); await page.waitForSelector('.sheet.in .ask'); await ask(page).locator('.btn.pri').click();
+  await page.click('#ride-exit'); /* chi fa partire si ritrova nella Modalità Giro */
   await page.waitForFunction(() => !document.getElementById('start-block'), null, { timeout: 6000 }); assert.equal(log.filter(l => l.fn === 'rc_run_start').length, 1); ok('D2 partenza giorno 2');
   /* modulo: orario di partenza del giorno 3 */
   await page.locator(':is(.run h3,.nx .nx-t)').first().click(); await page.waitForSelector('.sheet.in .day-start'); assert.equal(await page.locator('.sheet.in .day-start').count(), 2); ok('D3 orari dei giorni nel dettaglio');

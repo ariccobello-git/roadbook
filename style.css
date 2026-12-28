@@ -900,3 +900,55 @@ input,select,textarea{min-height:44px}
 #gd-first .btn{margin-top:6px}
 .gd-note{margin-top:14px}
 .gd-note p{margin:6px 0 0}
+
+/* ---------- Modalità Giro (8.0.0): cartello stradale con le tappe, comandi grandi per i guanti, nessuno scorrimento ---------- */
+html.riding body{overflow:hidden}
+.rdm{--rd-blue:#0b4da2;position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;gap:10px;height:100vh;height:100dvh;overflow:hidden;outline:0;background:var(--bg);
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.rd-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.rd-h>div{min-width:0}
+.rd-h b,.rd-h span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-h b{font-size:18px;line-height:1.2}
+.rd-h span{font-size:15px;color:var(--mu)}
+.rd-exit{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:99px;background:var(--fill);font-weight:700;font-size:15px}
+.rd-exit .ic{width:18px;height:18px}
+.rd-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.rd-al{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 14px;border-radius:14px;text-align:left;color:#fff;font-size:17px}
+.rd-al b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rd-al.er{background:#c4221a}.rd-al.lost{background:#4a45c9}.rd-al.halt{background:#a85100}
+.rd-sign{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:20px;background:var(--rd-blue);color:#fff;box-shadow:inset 0 0 0 4px var(--rd-blue),inset 0 0 0 7px #fff}
+.rd-stops{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden;text-align:left;padding:2px 4px 0}
+.rd-next{display:block;flex:none}
+.rd-k,.rd-note,.rd-more{display:block;font-size:15px;line-height:1.3}
+.rd-next>b,.rd-next .rd-l b{font-size:clamp(25px,8vw,38px);line-height:1.08;letter-spacing:-.02em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.rd-l{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.rd-l>:first-child{min-width:0}
+.rd-km{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.rd-next .rd-km{font-size:clamp(28px,9vw,42px);line-height:1;letter-spacing:-.02em}
+.rd-km small{font-size:16px;margin-left:3px;letter-spacing:0}
+.rd-list{display:block;flex:none}
+.rd-list .rd-l{padding:6px 0;font-size:20px;line-height:1.2;border-top:1px solid rgba(255,255,255,.35)}
+.rd-list .rd-l>:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-more:empty,.rd-list:empty{display:none}
+.rd-note{margin-top:auto}
+.rd-gps{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;font-weight:600;font-size:16px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+.rd-nav{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:12px;background:#fff;color:var(--rd-blue);font-weight:800;font-size:19px}
+.rd-ctl{flex:none;display:flex;flex-direction:column;gap:10px}
+.rd-ic{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rd-ic p{grid-column:1/-1;margin:0;font-size:14px;line-height:1.25;color:var(--mu)}
+.rd-ic button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;border-radius:14px;background:var(--fill);font-weight:700;font-size:18px}
+.rd-ic button:disabled{color:var(--mu);cursor:default}
+.rd-sos{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;border-radius:20px;background:#c4221a;color:#fff;font-weight:800;font-size:28px;letter-spacing:.04em}
+.rd-sos .ic{width:30px;height:30px;stroke-width:2.2}
+.rd-nav:active,.rd-sos:active,.rd-exit:active{transform:scale(.98)}
+.rdm :focus-visible{outline:3px solid var(--tx);outline-offset:2px}.rd-sign :focus-visible{outline-color:#fff}
+@media(max-height:620px) and (orientation:portrait){.rdm{gap:8px}.rd-ic button{min-height:48px}.rd-sos{min-height:60px}.rd-nav{min-height:52px}}
+/* telefono in orizzontale sul manubrio e computer: tappe a sinistra, comandi a destra */
+@media(orientation:landscape){
+  .rdm{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1.25fr) minmax(0,1fr)}
+  .rd-h{grid-column:1/-1}
+  .rd-ctl{min-height:0}.rd-sos{flex:1}
+}
+@media(orientation:landscape) and (max-height:430px){.rdm{gap:8px}.rd-nav{min-height:48px}.rd-ic button{min-height:48px;font-size:16px}.rd-exit{min-height:44px}.rd-next>b,.rd-next .rd-l b{font-size:24px}.rd-next .rd-km{font-size:28px}}
+.ride-open{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:0 0 12px;padding:10px 16px;border-radius:20px;background:#0b4da2;color:#fff;text-align:left;box-shadow:var(--sh)}
+.ride-open>span{flex:1;min-width:0}.ride-open b,.ride-open span span{display:block}.ride-open span span{font-size:14px}

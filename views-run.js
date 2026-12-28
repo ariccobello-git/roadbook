@@ -144,6 +144,7 @@
           /* chi fa partire guida il gruppo: il suo telefono rileva le soste (posizione condivisa con gli organizzatori) */
           var fresh = RB.run(r.id) || r;
           if (RB.liveStart && !RB.liveOn(r.id) && RB.liveWindow(fresh)) RB.liveStart(fresh);
+          RB.rideOpen(r.id);
         } else RB.toast(RB.errMsg(x.error), 'err');
         return !!x.ok;
       });
@@ -232,6 +233,7 @@
       h('button', { type: 'button', class: 'halt-b', id: 'halt-at-' + r.id, onclick: function () { RB.feel('tap'); haltAtSheet(r); } }, t('halt_at_b'))));
     return card;
   }
+  RB.haltCard = haltCard;
   /* il conto alla rovescia scorre senza ridisegnare la pagina */
   setInterval(function () {
     var els = document.querySelectorAll('[data-cd]');
@@ -381,6 +383,7 @@
 
   /* percorso e tappe: solo organizzatori (route_view) o Run con percorso condiviso con tutti */
   function seeRoute(r) { return RB.can('route_view') || !!r.route_public; }
+  RB.seeRoute = seeRoute;
   function navSection(r, f) {
     if (!seeRoute(r)) return;
     var edit = RB.can('runs_edit'), tool = RBL.navTool(r.nav_tool), days = RBL.runDays(r), d, any = false;
@@ -433,6 +436,7 @@
     if (r.status === 'concluso') f.appendChild(h('div', { class: 'banner acc' }, t('run_done')));
     if (r.started_at && r.status === 'programmato') { var sb = RB.mem(r.started_by); f.appendChild(h('div', { class: 'banner ok', id: 'run-started' }, t('start_alert_at', RB.fmt.time(r.started_at)) + (sb ? ' · ' + RB.fullName(sb) : ''))); }
     if (RBL.canStart(me, r) && RBL.startPhase(r)) f.appendChild(startBtn(r));
+    var rideB = RB.rideBtn(r); if (rideB) f.appendChild(rideB);
     var oh = inProgress(r) && RB.openHalt(r.id); if (oh) f.appendChild(haltCard(r, oh));
 
     var info = h('div', { class: 'list' });
