@@ -1249,6 +1249,23 @@
   };
   /* chi la può aprire anche prima della partenza: chi fa partire il Run e l'Head Road Captain */
   L.rideGuide = function (me, r) { return L.rideOrg(me) && (L.canStart(me, r) || me.title === 'head_road_captain'); };
+  /* Intercom (8.1.0): destinatario → carica che lo sente (come TO nella funzione «intercom» sul server) */
+  L.IC_TO = { all: null, pres: 'presidente', safety: 'safety', hrc: 'head_road_captain' };
+  L.IC_MAX = 20;
+  /* destinatari che una carica può sentire */
+  L.icHears = function (title) { return Object.keys(L.IC_TO).filter(function (k) { return L.IC_TO[k] === null || L.IC_TO[k] === title; }); };
+  /* Run in corso a cui partecipo, soci compresi: l'Intercom si apre tra i suoi partecipanti. Senza, è aperto a tutto il Chapter */
+  L.icRun = function (me, runs, signupsOf, now) {
+    if (!me || !me.id) return null;
+    return (runs || []).filter(function (r) { return L.rideOn(r, now) && L.icMembers(r, signupsOf(r.id)).indexOf(me.id) >= 0; })
+      .sort(function (a, b) { return new Date(b.started_at) - new Date(a.started_at); })[0] || null;
+  };
+  L.icMembers = function (r, signups) {
+    var ids = (signups || []).filter(function (s) { return s.status === 'si'; }).map(function (s) { return s.member_id; });
+    if (r.starter_id) ids.push(r.starter_id);
+    (Array.isArray(r.formation) ? r.formation : []).forEach(function (f) { if (f && f.member_id) ids.push(f.member_id); });
+    return ids.filter(function (x, i) { return ids.indexOf(x) === i; });
+  };
   /* ultima tappa raggiunta (indice in places). Si va solo avanti: dalle soste del gruppo e dalla posizione, entro 500 m.
      Una tappa oltre la prossima vale solo se è lontana da quelle già fatte: in un giro ad anello l'arrivo è anche la partenza.
      since: istante della scelta a mano, le soste precedenti non contano più */

@@ -27,6 +27,9 @@
       .then(function (j) { return j && typeof j === 'object' ? j : { ok: false, error: 'server' }; });
   };
 
+  /* canale in tempo reale (WebSocket): lo usa l'Intercom per sapere chi è in linea e chi parla */
+  RB.wsUrl = URL_.replace(/^http/, 'ws').replace('/rest/v1/rpc/', '/realtime/v1/websocket') + '?vsn=1.0.0&apikey=' + KEY;
+
   /* ---- sessione ---- */
   RB.normCode = function (s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
   RB.login = function (code) {

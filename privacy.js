@@ -15,7 +15,7 @@
   /* testo dell'informativa: breve, a punti, uguale al primo accesso e in Profilo → Privacy */
   RB.privacyText = function () {
     var mail = RB.privacyEmail();
-    var pts = [t('gd_p_who', RB.chapterName()), t('gd_p_what'), t('gd_p_why'), t('gd_p_share'), t('gd_p_keep'), t('gd_p_rights'),
+    var pts = [t('gd_p_who', RB.chapterName()), t('gd_p_what'), t('gd_p_why'), t('gd_p_share'), t('gd_p_ic'), t('gd_p_keep'), t('gd_p_rights'),
       mail ? t('gd_p_mail', mail) : t('gd_p_dir')];
     return h('div', { class: 'gd-txt' }, h('p', null, t('gd_intro', RB.chapterName())),
       h('ul', { class: 'gd-pts' }, pts.map(function (p) { return h('li', null, p); })));

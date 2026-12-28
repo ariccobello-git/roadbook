@@ -72,7 +72,7 @@
     var r = RB.run(id), day = dayOf(r);
     if (!day || !canOpen(r)) return false;
     if (cur && cur.id === id && cur.day === day) return true;
-    shut();
+    shut(); RB.icHide();
     save(OFF, offList().filter(function (k) { return k !== id + ':' + day; }));
     var el = h('section', { class: 'rdm', id: 'ride', tabindex: '-1', 'aria-label': t('rd_title') });
     cur = { id: id, day: day, el: el, sig: '', timer: setInterval(draw, TICK_MS), lock: null };
@@ -186,9 +186,7 @@
         h('button', { type: 'button', class: 'rd-exit', id: 'ride-exit', onclick: function () { RB.feel('tap'); RB.rideExit(); } }, RB.icon('x'), t('rd_exit'))),
       h('div', { class: 'rd-main' }, alerts(r), sign(r, pl, pg)),
       h('div', { class: 'rd-ctl' },
-        /* l'intercom arriva con lo Sprint B: i pulsanti hanno già il loro posto ma restano spenti */
-        h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('rd_ic') }, h('p', null, t('rd_ic_soon')),
-          [['all', 'soci', t('rd_ic_all')], ['pres', 'dir', t('rd_ic_pres')], ['safety', 'shield', t('rd_ic_safety')], ['hrc', 'moto', t('rd_ic_hrc')]].map(function (x) { return h('button', { type: 'button', disabled: true, 'data-ic': x[0] }, RB.icon(x[1]), x[2]); })),
+        h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(r)),
         h('button', { type: 'button', class: 'rd-sos', id: 'ride-sos', 'aria-label': t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), 'SOS'))
     ];
     /* si ridisegna solo se cambia qualcosa: un tocco a metà non deve andare perso (il conto alla rovescia scorre da solo) */
@@ -200,5 +198,6 @@
     fit();
     if (fid && fid !== 'ride') { var f = document.getElementById(fid); if (f) f.focus({ preventScroll: true }); }
   }
+  RB.rideDraw = function () { draw(); };
   window.addEventListener('resize', function () { draw(true); });
 })();

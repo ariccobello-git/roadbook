@@ -890,7 +890,8 @@ input,select,textarea{min-height:44px}
 @media(max-width:360px){.whobar{gap:6px}.who-r{gap:4px}.who-find{width:46px;height:46px}.whobar .who{padding-right:10px;column-gap:6px}.whobar .who-dot{width:36px;height:36px}}
 
 /* 6.13.0: «Il mio QR» in Home, totale del report */
-.h-qr{margin:0 0 14px}
+.h-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.h-qr{margin:0;padding-left:10px;padding-right:10px}
 .h-qr svg{width:22px;height:22px}
 .rp-tot b,.rp-tot .rv{font-weight:800}
 /* privacy (7.1.0) */
@@ -935,7 +936,7 @@ html.riding body{overflow:hidden}
 .rd-nav{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:12px;background:#fff;color:var(--rd-blue);font-weight:800;font-size:19px}
 .rd-ctl{flex:none;display:flex;flex-direction:column;gap:10px}
 .rd-ic{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rd-ic p{grid-column:1/-1;margin:0;font-size:14px;line-height:1.25;color:var(--mu)}
+.rd-ic p{grid-column:1/-1;margin:0;font-size:15px;line-height:1.25;color:var(--tx)}
 .rd-ic button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;border-radius:14px;background:var(--fill);font-weight:700;font-size:18px}
 .rd-ic button:disabled{color:var(--mu);cursor:default}
 .rd-sos{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;border-radius:20px;background:#c4221a;color:#fff;font-weight:800;font-size:28px;letter-spacing:.04em}
@@ -952,3 +953,36 @@ html.riding body{overflow:hidden}
 @media(orientation:landscape) and (max-height:430px){.rdm{gap:8px}.rd-nav{min-height:48px}.rd-ic button{min-height:48px;font-size:16px}.rd-exit{min-height:44px}.rd-next>b,.rd-next .rd-l b{font-size:24px}.rd-next .rd-km{font-size:28px}}
 .ride-open{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin:0 0 12px;padding:10px 16px;border-radius:20px;background:#0b4da2;color:#fff;text-align:left;box-shadow:var(--sh)}
 .ride-open>span{flex:1;min-width:0}.ride-open b,.ride-open span span{display:block}.ride-open span span{font-size:14px}
+
+/* ---------- Intercom (8.1.0): comandi grandi da usare con i guanti, contrasto alto ---------- */
+.rd-ic .ic-who{grid-column:1/-1}
+.ic-who{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:6px 14px;border-radius:14px;background:var(--fill);font-size:18px;font-weight:700;text-align:center;overflow:hidden}
+.ic-who span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-who .ic{flex:none}
+.ic-who.on{background:#14702f;color:#fff;animation:icTalk 1s ease-in-out infinite}
+.ic-who.wa{background:#8a4b00;color:#fff}
+@keyframes icTalk{50%{background:#1d8a3e}}
+.rd-ic button.on{background:#c4221a;color:#fff}
+.rd-ic button.join{grid-column:1/-1;min-height:76px;background:#14702f;color:#fff;font-size:20px}
+.rd-ic button small{display:block;font-size:14px;font-weight:600;line-height:1.2}
+.rd-ic button span{min-width:0}
+.icm .ic-main{flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
+.icm .ic-who{min-height:72px;font-size:24px}
+.icm .rd-ic button{min-height:clamp(84px,14vh,120px);flex-direction:column;gap:4px;font-size:21px;border-radius:20px}
+.icm .rd-ic button .ic{width:26px;height:26px}
+.icm .rd-ic button.join{min-height:120px}
+.rd-ic button#ic-hear{min-height:56px;flex-direction:row}
+.ic-side{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ic-side h2{font-size:16px;margin:4px 6px 8px}
+.ic-side .row .rt b{font-size:18px}.ic-side .row .rt span{font-size:15px}
+.ic-side .row.talk{background:rgba(47,180,85,.18)}.ic-side .row.away{opacity:.6}
+.rd-btns{flex:none;display:flex;gap:8px}
+.ic-band{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;width:min(calc(100% - 24px),540px);min-height:56px;padding:8px 16px;border-radius:20px;background:#1c1c24;color:#fff;font-size:17px;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.ic-band span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-band.on{background:#14702f;animation:icTalk 1s ease-in-out infinite}.ic-band.me{background:#c4221a}
+html.riding .ic-band{display:none}
+html.icing .view{padding-bottom:calc(164px + env(safe-area-inset-bottom))}
+@media(min-width:900px){.ic-band{bottom:24px;left:calc(50% + 120px)}}
+@media(max-height:620px) and (orientation:portrait){.icm .rd-ic button{min-height:68px}.icm .ic-who{min-height:56px;font-size:20px}}
+@media(orientation:landscape) and (max-height:430px){.icm .rd-ic button{min-height:64px;font-size:18px}.icm .ic-who{min-height:52px;font-size:19px}}
+@media(max-width:340px){.rd-btns .rd-exit{padding:0 12px}.rd-btns .rd-exit .ic{display:none}}

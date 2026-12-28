@@ -71,7 +71,7 @@ async function run(dev) {
   assert(await page.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight - 6); return !!e.closest('#ride') && document.getElementById('app').inert; }), 'app ancora toccabile'); ok('A3 schermata intera, senza scorrimento');
   const shown = await page.locator('.rd-list .rd-l').count(), more = await page.locator('.rd-more').innerText(); assert(shown === 4 ? more === '' : new RegExp(shown === 3 ? "un'altra tappa" : 'altre ' + (4 - shown) + ' tappe').test(more), shown + ' ' + more); ok('A4 tappe visibili ' + (shown + 1) + ' di 5');
   let href = await page.getAttribute('#ride-nav', 'href'); assert(/destination=41\.779960%2C12\.446600&waypoints=41\.806800/.test(href) && href.split('%7C').length === 4, href); ok('A5 Google Maps con le tappe che mancano');
-  assert.equal(await page.locator('#ride-ic button').count(), 4); assert.equal(await page.locator('#ride-ic button:not([disabled])').count(), 0); ok('A6 quattro pulsanti intercom, ancora spenti');
+  assert.equal(await page.locator('#ride-ic button').count(), 1); assert(await page.locator('#ic-join').isEnabled()); ok('A6 Intercom: si entra con un tocco (il resto in intercom.test.js)');
   /* posizione solo dopo il tocco */
   const km0 = await page.locator('.rd-next .rd-km').innerText(); await ctx.grantPermissions(['geolocation']); await page.click('#ride-gps'); await page.waitForFunction(k => document.querySelector('.rd-next .rd-km').innerText !== k, km0);
   assert.equal(await page.locator('#ride-gps').count(), 0); assert(!log.some(x => x.fn === 'rc_live_set'), 'posizione inviata'); await layout(page, 'con posizione'); ok('A7 km da dove sono dopo il tocco, posizione non inviata');
