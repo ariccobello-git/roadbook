@@ -66,7 +66,7 @@ async function server(W) {
     }
     return real(u, o);
   };
-  if (!handler) await import(path.join(__dirname, '../supabase/functions/intercom/index.ts'));
+  if (!handler) await import(require('url').pathToFileURL(path.join(__dirname, '../supabase/functions/intercom/index.ts')).href);
 }
 const call = async b => { const r = await handler(new Request('http://f', { method: 'POST', body: JSON.stringify(b) })); return Object.assign({ status: r.status }, await r.json()); };
 
