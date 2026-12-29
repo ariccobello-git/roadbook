@@ -100,7 +100,7 @@ async function run(dev) {
   const shot = async (p, n) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + n + '-' + dev.replace(/\W+/g, '_') + '.png' }); };
   /* presenze come su Supabase Realtime */
   function realtime(ws) {
-    let topic, key; const all = (ev, payload) => { for (const x of socks) if (x.topic === topic) x.ws.send(JSON.stringify({ topic, event: ev, payload, ref: null })); }, me = { ws };
+    let topic, key; const all = (ev, payload) => { for (const x of socks) if (x.topic === topic && !x.dead) x.ws.send(JSON.stringify({ topic, event: ev, payload, ref: null })); }, me = { ws };
     const bye = () => { if (!socks.has(me)) return; socks.delete(me); const old = (pres[topic] || {})[key]; if (old) { delete pres[topic][key]; all('presence_diff', { joins: {}, leaves: { [key]: { metas: [old] } } }); } }; me.bye = bye;
     ws.onMessage(s => { const m = JSON.parse(s); if (me.dead) return;
       if (m.event === 'heartbeat') ws.send(JSON.stringify({ topic: 'phoenix', event: 'phx_reply', payload: { status: 'ok', response: {} }, ref: m.ref }));
