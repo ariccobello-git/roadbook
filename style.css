@@ -981,6 +981,21 @@ html.riding body{overflow:hidden}
 .ic-band span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ic-band.on{background:#14702f;animation:icTalk 1s ease-in-out infinite}.ic-band.me{background:#c4221a}
 html.riding .ic-band{display:none}
+.ic-who.call{background:#0b4da2;color:#fff;animation:icCall 1.2s ease-in-out infinite}
+@keyframes icCall{50%{background:#1764c4}}
+.h-ic{background:#14702f;color:#fff;font-weight:700}.h-ic small{display:block;font-size:13px;font-weight:600;line-height:1.2}
+.h-ic.live{animation:icTalk 1s ease-in-out 5}
+.h-ic.off{background:transparent;color:var(--mu);box-shadow:none;font-weight:500;opacity:.7}
+.icm #ic-push{margin:12px 0 4px}
+.ic-ring{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:min(calc(100% - 24px),540px);padding:18px 16px 16px;border-radius:24px;background:#1c1c24;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+html:not(.riding) .ic-ring{top:calc(max(6px,env(safe-area-inset-top)) + 76px)} /* il pulsante SOS resta libero */
+.ic-ring-t{display:flex;align-items:center;gap:14px}.ic-ring-t>div{min-width:0}.ic-ring-t .ic{flex:none;width:34px;height:34px;animation:icBell 1.2s ease-in-out infinite}
+.ic-ring-t b{display:block;font-size:24px;line-height:1.2;overflow-wrap:anywhere}.ic-ring-t span{display:block;font-size:16px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-ring-b{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:16px}
+.ic-ring-b button{min-height:72px;border-radius:18px;background:#3a3a46;color:#fff;font-size:18px;font-weight:700}.ic-ring-b .yes{background:#14702f;font-size:22px}
+@keyframes icBell{50%{transform:scale(1.18)}}
+@media(prefers-reduced-motion:reduce){.ic-ring-t .ic,.ic-who.call{animation:none}}
+@media(orientation:landscape) and (max-height:430px){.ic-ring{padding:12px 14px}.ic-ring-b{margin-top:10px}.ic-ring-b button{min-height:56px}}
 html.icing .view{padding-bottom:calc(164px + env(safe-area-inset-bottom))}
 @media(min-width:900px){.ic-band{bottom:24px;left:calc(50% + 120px)}}
 @media(max-height:620px) and (orientation:portrait){.icm .rd-ic button{min-height:68px}.icm .ic-who{min-height:56px;font-size:20px}}

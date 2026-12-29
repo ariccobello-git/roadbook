@@ -597,15 +597,17 @@ t('6.16.0 automazioni del Run', () => {
   const late=new Date(2027,4,9,23,40).getTime(); assert.strictEqual(L.restartAt('00:10',late),new Date(2027,4,10,0,10).getTime(),'dopo mezzanotte');
   ['','25:00','10:61','abc',null].forEach(v=>assert.strictEqual(L.restartAt(v,now),null,String(v)));
 });
-t('8.1.0 Intercom: chi sente cosa, partecipanti, Run in corso', () => {
+t('8.2.0 Intercom: chi sente cosa, partecipanti, Run in corso', () => {
   assert.deepStrictEqual(L.icHears('socio'),['all']); assert.deepStrictEqual(L.icHears(undefined),['all']);
   assert.deepStrictEqual(L.icHears('presidente'),['all','pres']); assert.deepStrictEqual(L.icHears('safety'),['all','safety']); assert.deepStrictEqual(L.icHears('head_road_captain'),['all','hrc']);
   const now=Date.UTC(2027,4,9,10,0), R=(id,min,o)=>Object.assign({id,status:'programmato',started_at:new Date(now-min*60000).toISOString(),formation:[]},o);
   const su={a:[{member_id:'x',status:'si'},{member_id:'y',status:'no'}],b:[{member_id:'x',status:'si'}]}, of=id=>su[id]||[];
   assert.deepStrictEqual(L.icMembers(R('a',5,{starter_id:'w',formation:[{member_id:'x'},{member_id:null},{member_id:'z'}]}),su.a),['x','w','z'],'iscritti, incaricato e formazione, senza doppioni');
   assert.deepStrictEqual(L.icMembers({},null),[]);
-  assert.strictEqual(L.icRun({id:'x'},[R('a',60),R('b',5)],of,now).id,'b','il più recente'); assert.strictEqual(L.icRun({id:'y'},[R('a',5)],of,now),null,'chi ha detto no');
-  assert.strictEqual(L.icRun({id:'x'},[R('a',L.RIDE.hours*60+1)],of,now),null,'Run finito'); assert.strictEqual(L.icRun({id:'x'},[R('a',5,{started_at:null})],of,now),null,'non partito');
+  const M=id=>({id,title:'officer'});
+  assert.strictEqual(L.icRun({id:'x',title:'socio'},[R('a',5)],of,now),null,'il semplice socio');
+  assert.strictEqual(L.icRun(M('x'),[R('a',60),R('b',5)],of,now).id,'b','il più recente'); assert.strictEqual(L.icRun(M('y'),[R('a',5)],of,now),null,'chi ha detto no');
+  assert.strictEqual(L.icRun(M('x'),[R('a',L.RIDE.hours*60+1)],of,now),null,'Run finito'); assert.strictEqual(L.icRun(M('x'),[R('a',5,{started_at:null})],of,now),null,'non partito');
   assert.strictEqual(L.icRun(null,[R('a',5)],of,now),null);
 });
 console.log(n+' test passati');

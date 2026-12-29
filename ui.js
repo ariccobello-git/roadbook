@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var RB = window.RB = window.RB || {};
-  RB.RELEASE = '8.1.0';
+  RB.RELEASE = '8.2.0';
 
   /* ---------- DOM sicuro: i testi sono sempre nodi di testo, mai HTML ---------- */
   function add(el, kids) {
@@ -71,6 +71,7 @@
     if (kind === 'tap') tone(660, 0.05, 'sine', 0.035);
     else if (kind === 'ok') { tone(523, 0.09, 'sine', 0.05); tone(784, 0.14, 'sine', 0.05, 0.08); }
     else if (kind === 'err') { tone(220, 0.16, 'triangle', 0.06); }
+    else if (kind === 'ring') [0, 0.18, 0.6, 0.78].forEach(function (x, i) { tone(i % 2 ? 1047 : 784, 0.16, 'sine', 0.12, x); });
     else if (kind === 'open') tone(440, 0.07, 'sine', 0.03);
     else if (kind === 'close') tone(330, 0.07, 'sine', 0.03);
   };

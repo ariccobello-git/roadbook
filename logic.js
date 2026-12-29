@@ -1249,14 +1249,16 @@
   };
   /* chi la può aprire anche prima della partenza: chi fa partire il Run e l'Head Road Captain */
   L.rideGuide = function (me, r) { return L.rideOrg(me) && (L.canStart(me, r) || me.title === 'head_road_captain'); };
-  /* Intercom (8.1.0): destinatario → carica che lo sente (come TO nella funzione «intercom» sul server) */
+  /* Intercom (8.2.0), solo per l'Organizzazione: destinatario → carica che lo sente (come TO nella funzione «intercom» sul server) */
   L.IC_TO = { all: null, pres: 'presidente', safety: 'safety', hrc: 'head_road_captain' };
   L.IC_MAX = 20;
+  /* si chiude da solo: dopo 1 minuto di silenzio, o dopo 2 se nessuno ha ancora risposto */
+  L.IC_IDLE_MS = 60000; L.IC_WAIT_MS = 120000;
   /* destinatari che una carica può sentire */
   L.icHears = function (title) { return Object.keys(L.IC_TO).filter(function (k) { return L.IC_TO[k] === null || L.IC_TO[k] === title; }); };
-  /* Run in corso a cui partecipo, soci compresi: l'Intercom si apre tra i suoi partecipanti. Senza, è aperto a tutto il Chapter */
+  /* Run in corso a cui partecipo: l'Intercom si apre tra i suoi partecipanti dell'Organizzazione. Senza, è di tutta l'Organizzazione */
   L.icRun = function (me, runs, signupsOf, now) {
-    if (!me || !me.id) return null;
+    if (!L.rideOrg(me)) return null;
     return (runs || []).filter(function (r) { return L.rideOn(r, now) && L.icMembers(r, signupsOf(r.id)).indexOf(me.id) >= 0; })
       .sort(function (a, b) { return new Date(b.started_at) - new Date(a.started_at); })[0] || null;
   };

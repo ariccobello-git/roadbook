@@ -1,5 +1,5 @@
 /* 9076 RoadBook · Intercom: fa da tramite tra l'app e Cloudflare Realtime (SFU), così la chiave resta sul server.
-   Entra solo chi ha un codice valido; in un Run solo chi partecipa. La voce non passa da qui e non viene registrata.
+   Solo per l'Organizzazione: entra chi ha un codice valido e non è semplice socio; in un Run solo chi partecipa. La voce non passa da qui e non viene registrata.
    Ogni voce ha quattro tracce, una per destinatario: chi non è tra i destinatari non può ottenerla. */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -65,14 +65,18 @@ Deno.serve(async (req: Request) => {
   try { b = await req.json(); } catch { b = null; }
   if (!b || typeof b !== 'object') return json({ ok: false, error: 'dati_non_validi' }, 400);
   try {
-    if (b.a === 'join') {
+    if (b.a === 'join' || b.a === 'watch') {
       const code = String(b.code || '').slice(0, 40), run = b.run ? String(b.run) : '';
       if (run && !UUID.test(run)) return json({ ok: false, error: 'dati_non_validi' }, 400);
       const l = await rpc('rc_login', { p_code: code });
       if (!l) return json({ ok: false, error: 'server' }, 502);
       if (!l.ok) return json({ ok: false, error: 'auth' }, 403);
+      if (!l.me || !l.me.title || l.me.title === 'socio') return json({ ok: false, error: 'forbidden' }, 403);
       if (run) { const d = await rpc('rc_sync', { p_code: code }); if (!d || !d.ok || !rides(d, l.me.id, run)) return json({ ok: false, error: 'forbidden' }, 403); }
-      const room = (await mac('room:' + (run || 'chapter'))).slice(0, 32), s = await sfu('new', 'POST');
+      const room = (await mac('room:' + (run || 'chapter'))).slice(0, 32);
+      /* in attesa di chiamate: basta la stanza, senza collegarsi a Cloudflare */
+      if (b.a === 'watch') return json({ ok: true, room });
+      const s = await sfu('new', 'POST');
       if (!s || !s.sessionId) return json({ ok: false, error: 'server' }, 502);
       return json({ ok: true, room, sid: s.sessionId, pass: await seal({ s: s.sessionId, t: l.me.title, r: room, e: Date.now() + HOURS * 3600000 }) });
     }
