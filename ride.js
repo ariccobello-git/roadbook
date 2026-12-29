@@ -186,7 +186,7 @@
         h('button', { type: 'button', class: 'rd-exit', id: 'ride-exit', onclick: function () { RB.feel('tap'); RB.rideExit(); } }, RB.icon('x'), t('rd_exit'))),
       h('div', { class: 'rd-main' }, alerts(r), sign(r, pl, pg)),
       h('div', { class: 'rd-ctl' },
-        h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(r)),
+        h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(r, true)),
         h('button', { type: 'button', class: 'rd-sos', id: 'ride-sos', 'aria-label': t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), 'SOS'))
     ];
     /* si ridisegna solo se cambia qualcosa: un tocco a metà non deve andare perso (il conto alla rovescia scorre da solo) */

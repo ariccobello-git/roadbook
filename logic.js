@@ -1249,9 +1249,9 @@
   };
   /* chi la può aprire anche prima della partenza: chi fa partire il Run e l'Head Road Captain */
   L.rideGuide = function (me, r) { return L.rideOrg(me) && (L.canStart(me, r) || me.title === 'head_road_captain'); };
-  /* Intercom (8.2.0), solo per l'Organizzazione: destinatario → carica che lo sente (come TO nella funzione «intercom» sul server) */
-  L.IC_TO = { all: null, pres: 'presidente', safety: 'safety', hrc: 'head_road_captain' };
-  L.IC_MAX = 20;
+  /* Intercom, solo per l'Organizzazione: destinatario → carica che lo sente (come TO nella funzione «intercom» sul server) */
+  L.IC_TO = { all: null, dir: 'direttore', safety: 'safety', hrc: 'head_road_captain' };
+  L.IC_MAX = 20; L.IC_FAVS = 4;
   /* si chiude da solo: dopo 1 minuto di silenzio, o dopo 2 se nessuno ha ancora risposto */
   L.IC_IDLE_MS = 60000; L.IC_WAIT_MS = 120000;
   /* destinatari che una carica può sentire */

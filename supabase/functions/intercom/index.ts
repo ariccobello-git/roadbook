@@ -1,13 +1,13 @@
 /* 9076 RoadBook · Intercom: fa da tramite tra l'app e Cloudflare Realtime (SFU), così la chiave resta sul server.
-   Solo per l'Organizzazione: entra chi ha un codice valido e non è semplice socio; in un Run solo chi partecipa. La voce non passa da qui e non viene registrata.
+   Solo per l'Organizzazione: entra chi ha un codice valido e non è semplice socio; in un Run solo chi partecipa, in una chiamata a destinatari scelti solo loro. La voce non passa da qui e non viene registrata.
    Ogni voce ha quattro tracce, una per destinatario: chi non è tra i destinatari non può ottenerla. */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const APP = '4cd9851022791c07312d1f2b31208865';
 const SFU = 'https://rtc.live.cloudflare.com/v1/apps/' + APP + '/sessions/';
 const HOURS = 12;
-/* destinatario → carica che lo sente (come L.IC_TO in logic.js) */
-const TO: Record<string, string | null> = { all: null, pres: 'presidente', safety: 'safety', hrc: 'head_road_captain' };
+/* destinatario → carica che lo sente (come L.IC_TO in logic.js). pres: solo per chi ha ancora aperta la 8.2.0 */
+const TO: Record<string, string | null> = { all: null, dir: 'direttore', pres: 'presidente', safety: 'safety', hrc: 'head_road_captain' };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, SID = /^[0-9a-z]{8,128}$/i;
 
 let secret = '';
@@ -28,11 +28,12 @@ async function mac(txt: string) {
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(txt)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 type Pass = { s: string; t: string; r: string; e: number };
-async function seal(p: Pass) { const b = btoa(JSON.stringify(p)); return b + '.' + await mac('pass:' + b); }
-async function unseal(x: unknown): Promise<Pass | null> {
+type Group = { w: string[]; e: number };
+async function seal(kind: 'pass' | 'grp', p: Pass | Group) { const b = btoa(JSON.stringify(p)); return b + '.' + await mac(kind + ':' + b); }
+async function unseal<T extends { e: number }>(kind: 'pass' | 'grp', x: unknown): Promise<T | null> {
   const [b, m] = String(x || '').split('.');
-  if (!b || !m || await mac('pass:' + b) !== m) return null;
-  const p = JSON.parse(atob(b)) as Pass;
+  if (!b || !m || await mac(kind + ':' + b) !== m) return null;
+  const p = JSON.parse(atob(b)) as T;
   return p.e > Date.now() ? p : null;
 }
 async function rpc(fn: string, args: unknown) {
@@ -55,6 +56,8 @@ function rides(d: any, id: string, run: string) {
   // deno-lint-ignore no-explicit-any
   return r.starter_id === id || (d.signups || []).some((s: any) => s.run_id === run && s.member_id === id && s.status === 'si') || (Array.isArray(r.formation) ? r.formation : []).some((f: any) => f && f.member_id === id);
 }
+/* segno con cui ciascuno riconosce sul campanello le chiamate per lui, senza che gli altri sappiano per chi sono */
+const tag = async (id: string) => (await mac('ring:' + id)).slice(0, 16);
 const sdpOk = (s: unknown) => typeof s === 'string' && s.startsWith('v=0') && s.length < 200000;
 
 Deno.serve(async (req: Request) => {
@@ -73,14 +76,30 @@ Deno.serve(async (req: Request) => {
       if (!l.ok) return json({ ok: false, error: 'auth' }, 403);
       if (!l.me || !l.me.title || l.me.title === 'socio') return json({ ok: false, error: 'forbidden' }, 403);
       if (run) { const d = await rpc('rc_sync', { p_code: code }); if (!d || !d.ok || !rides(d, l.me.id, run)) return json({ ok: false, error: 'forbidden' }, 403); }
-      const room = (await mac('room:' + (run || 'chapter'))).slice(0, 32);
+      /* destinatari scelti: chi chiama manda l'elenco, chi risponde il lasciapassare del gruppo */
+      let w: string[] = [], g = '';
+      if (b.a === 'join' && !run && (b.g || b.with)) {
+        if (b.g) {
+          const x = await unseal<Group>('grp', b.g);
+          if (!x || !x.w.includes(l.me.id)) return json({ ok: false, error: 'forbidden' }, 403);
+          w = x.w; g = String(b.g);
+        } else {
+          if (!Array.isArray(b.with) || !b.with.length || b.with.length > 19 || b.with.some((x: unknown) => !UUID.test(String(x)))) return json({ ok: false, error: 'dati_non_validi' }, 400);
+          w = [...new Set([l.me.id, ...b.with.map((x: unknown) => String(x).toLowerCase())])].sort();
+          const d = await rpc('rc_sync', { p_code: code });
+          // deno-lint-ignore no-explicit-any
+          if (w.length < 2 || !d || !d.ok || !w.every((id) => (d.members || []).some((m: any) => m.id === id && m.active !== false && m.title && m.title !== 'socio'))) return json({ ok: false, error: 'forbidden' }, 403);
+          g = await seal('grp', { w, e: Date.now() + HOURS * 3600000 });
+        }
+      }
+      const room = (await mac('room:' + (w.length ? 'sel:' + w.join() : run || 'chapter'))).slice(0, 32);
       /* in attesa di chiamate: basta la stanza, senza collegarsi a Cloudflare */
-      if (b.a === 'watch') return json({ ok: true, room });
+      if (b.a === 'watch') return json({ ok: true, room, bell: (await mac('room:bell')).slice(0, 32), tag: await tag(l.me.id) });
       const s = await sfu('new', 'POST');
       if (!s || !s.sessionId) return json({ ok: false, error: 'server' }, 502);
-      return json({ ok: true, room, sid: s.sessionId, pass: await seal({ s: s.sessionId, t: l.me.title, r: room, e: Date.now() + HOURS * 3600000 }) });
+      return json({ ok: true, room, ...(g ? { g, o: await tag(room), with: w, rings: await Promise.all(w.filter((x) => x !== l.me.id).map(tag)) } : {}), sid: s.sessionId, pass: await seal('pass', { s: s.sessionId, t: l.me.title, r: room, e: Date.now() + HOURS * 3600000 }) });
     }
-    const p = await unseal(b.pass);
+    const p = await unseal<Pass>('pass', b.pass);
     if (!p) return json({ ok: false, error: 'pass' }, 403);
     if (b.a === 'pub') {
       const tr = Array.isArray(b.tracks) ? b.tracks : [];

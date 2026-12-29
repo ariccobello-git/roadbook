@@ -599,7 +599,7 @@ t('6.16.0 automazioni del Run', () => {
 });
 t('8.2.0 Intercom: chi sente cosa, partecipanti, Run in corso', () => {
   assert.deepStrictEqual(L.icHears('socio'),['all']); assert.deepStrictEqual(L.icHears(undefined),['all']);
-  assert.deepStrictEqual(L.icHears('presidente'),['all','pres']); assert.deepStrictEqual(L.icHears('safety'),['all','safety']); assert.deepStrictEqual(L.icHears('head_road_captain'),['all','hrc']);
+  assert.deepStrictEqual(L.icHears('direttore'),['all','dir']); assert.deepStrictEqual(L.icHears('safety'),['all','safety']); assert.deepStrictEqual(L.icHears('head_road_captain'),['all','hrc']);
   const now=Date.UTC(2027,4,9,10,0), R=(id,min,o)=>Object.assign({id,status:'programmato',started_at:new Date(now-min*60000).toISOString(),formation:[]},o);
   const su={a:[{member_id:'x',status:'si'},{member_id:'y',status:'no'}],b:[{member_id:'x',status:'si'}]}, of=id=>su[id]||[];
   assert.deepStrictEqual(L.icMembers(R('a',5,{starter_id:'w',formation:[{member_id:'x'},{member_id:null},{member_id:'z'}]}),su.a),['x','w','z'],'iscritti, incaricato e formazione, senza doppioni');
