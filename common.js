@@ -25,6 +25,21 @@
     return el;
   };
 
+  /* ridisegna solo i pezzi cambiati: un pulsante sostituito tra la pressione e il rilascio perderebbe il tocco.
+     Un nodo con _deep si aggiorna figlio per figlio, gli altri si sostituiscono interi */
+  RB.patch = function (el, kids) {
+    function html(n) { return n.outerHTML || n.textContent; }
+    function mark(n) { if (n._deep) [].forEach.call(n.childNodes, mark); else n._sig = html(n); }
+    kids.forEach(function (n, i) {
+      var o = el.childNodes[i];
+      if (o === n) return;
+      if (n._deep && o && o._deep === n._deep) { RB.patch(o, [].slice.call(n.childNodes)); return; }
+      mark(n); if (o && !n._deep && o._sig === n._sig) return;
+      if (o) el.replaceChild(n, o); else el.appendChild(n);
+    });
+    while (el.childNodes.length > kids.length) el.removeChild(el.lastChild);
+  };
+  RB.deep = function (n) { n._deep = n.className || true; return n; };
   RB.row = function (o) {
     var link = !!(o.onclick || o.href);
     var tag = o.href ? 'a' : (o.onclick ? 'button' : 'div');
