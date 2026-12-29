@@ -75,7 +75,7 @@
     shut(); RB.icHide();
     save(OFF, offList().filter(function (k) { return k !== id + ':' + day; }));
     var el = h('section', { class: 'rdm', id: 'ride', tabindex: '-1', 'aria-label': t('rd_title') });
-    cur = { id: id, day: day, el: el, sig: '', timer: setInterval(draw, TICK_MS), lock: null };
+    cur = { id: id, day: day, el: el, key: '', main: null, timer: setInterval(draw, TICK_MS), lock: null };
     /* sotto ai fogli: SOS e avvisi si aprono sopra, e chi sta compilando un modulo non viene interrotto */
     document.body.insertBefore(el, document.getElementById('sheets'));
     document.documentElement.classList.add('riding');
@@ -181,22 +181,21 @@
     var r = RB.run(cur.id);
     if (dayOf(r) !== cur.day) { check(); return; }
     var live = L.rideOn(r), pl = places(r, cur.day), pg = progress(r, cur.day, pl), multi = L.runDays(r) > 1;
-    var frag = [
-      h('header', { class: 'rd-h' }, h('div', null, h('b', null, r.title), h('span', null, (multi ? t('day_n', cur.day) + ', ' : '') + (live ? t('rd_left', RB.fmt.time(r.started_at)) : t('rd_leaves', RB.fmt.time(L.dayStart(r, cur.day)))))),
+    var head = h('header', { class: 'rd-h' }, h('div', null, h('b', null, r.title), h('span', null, (multi ? t('day_n', cur.day) + ', ' : '') + (live ? t('rd_left', RB.fmt.time(r.started_at)) : t('rd_leaves', RB.fmt.time(L.dayStart(r, cur.day)))))),
         h('button', { type: 'button', class: 'rd-exit', id: 'ride-exit', onclick: function () { RB.feel('tap'); RB.rideExit(); } }, RB.icon('x'), t('rd_exit'))),
-      h('div', { class: 'rd-main' }, alerts(r), sign(r, pl, pg)),
-      h('div', { class: 'rd-ctl' },
-        h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(r, true)),
-        h('button', { type: 'button', class: 'rd-sos', id: 'ride-sos', 'aria-label': t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), 'SOS'))
-    ];
-    /* si ridisegna solo se cambia qualcosa: un tocco a metà non deve andare perso (il conto alla rovescia scorre da solo) */
-    var sig = frag.map(function (x) { return x.outerHTML.replace(/(data-cd="[^"]*">)[^<]*/g, '$1'); }).join('');
-    if (force !== true && sig === cur.sig) return;
-    cur.sig = sig;
+      main = h('div', { class: 'rd-main' }, alerts(r), sign(r, pl, pg)),
+      ctl = RB.deep(h('div', { class: 'rd-ctl' },
+        RB.deep(h('div', { class: 'rd-ic', id: 'ride-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(r, true))),
+        h('button', { type: 'button', class: 'rd-sos', id: 'ride-sos', 'aria-label': t('sos_btn'), onclick: function () { RB.feel('tap'); RB.sosOpen('in'); } }, RB.icon('alert'), 'SOS')));
     var a = document.activeElement, fid = a && cur.el.contains(a) ? a.id : '';
-    RB.clear(cur.el); frag.forEach(function (x) { cur.el.appendChild(x); });
-    fit();
-    if (fid && fid !== 'ride') { var f = document.getElementById(fid); if (f) f.focus({ preventScroll: true }); }
+    /* il cartello si rifà se cambia lui o lo spazio che ha (il conto alla rovescia scorre da solo) */
+    RB.patch(cur.el, [head, cur.main || main, ctl]);
+    var key = main.outerHTML.replace(/(data-cd="[^"]*">)[^<]*/g, '$1') + cur.el.lastChild.offsetHeight;
+    if (force === true || key !== cur.key) {
+      if (cur.main) cur.el.replaceChild(main, cur.main);
+      cur.main = main; cur.key = key; fit();
+    }
+    if (fid && fid !== 'ride' && !cur.el.contains(document.activeElement)) { var f = document.getElementById(fid); if (f) f.focus({ preventScroll: true }); }
   }
   RB.rideDraw = function () { draw(); };
   window.addEventListener('resize', function () { draw(true); });

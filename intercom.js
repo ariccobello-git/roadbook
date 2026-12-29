@@ -385,7 +385,7 @@
     if (ids.length >= L.IC_MAX) { RB.toast(t('ic_full', L.IC_MAX), 'err'); return; }
     RB.feel('ok'); if (join(null, { ids: ids, name: name || '' }) && !document.getElementById('ride')) show();
   }
-  function favButton(f, i) { return h('button', { type: 'button', 'data-fav': String(i), onclick: function () { callSel(f.ids, f.name); } }, RB.icon('star'), h('span', null, f.name)); }
+  function favButton(f, i) { return h('button', { type: 'button', 'data-fav': String(i), 'data-ids': f.ids.join(' '), onclick: function () { callSel(f.ids, f.name); } }, RB.icon('star'), h('span', null, f.name)); }
   function setFavs(a) { favs = a; try { localStorage.setItem(FAVS, JSON.stringify(a)); } catch (e) {} paint(); }
   function loadFavs() {
     try { favs = JSON.parse(localStorage.getItem(FAVS) || '[]') || []; } catch (e) { favs = []; }
@@ -449,23 +449,20 @@
       h('header', { class: 'rd-h' }, h('div', null, h('b', null, t('ic')), h('span', null, C.grp ? grpName() : run ? run.title : RB.chapterName())),
         h('div', { class: 'rd-btns' }, h('button', { type: 'button', class: 'rd-exit', id: 'ic-min', onclick: function () { RB.feel('tap'); hide(); } }, RB.icon('down'), t('ic_min')),
           h('button', { type: 'button', class: 'rd-exit', id: 'ic-exit', onclick: function () { RB.feel('tap'); finish(); } }, RB.icon('x'), C.grp ? t('ic_end') : t('ic_exit')))),
-      h('div', { class: 'ic-main' }, h('div', { class: 'rd-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(run || null))),
-      h('div', { class: 'ic-side' }, C.grp ? null : h('div', { class: 'ic-favs' }, favs.map(favButton), h('button', { type: 'button', id: 'ic-pick', onclick: function () { RB.feel('tap'); pick(); } }, RB.icon('plus'), h('span', null, t('ic_pick')))),
+      RB.deep(h('div', { class: 'ic-main' }, RB.deep(h('div', { class: 'rd-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(run || null))))),
+      RB.deep(h('div', { class: 'ic-side' }, C.grp ? null : h('div', { class: 'ic-favs' }, favs.map(favButton), h('button', { type: 'button', id: 'ic-pick', onclick: function () { RB.feel('tap'); pick(); } }, RB.icon('plus'), h('span', null, t('ic_pick')))),
         h('h2', { id: 'ic-n' }, t('ic_who', ps.length + (C.state === 'on' ? 1 : 0))), l.children.length ? l : null,
         pushSt === 'off' || pushSt === 'install' ? h('button', { type: 'button', class: 'btn sec', id: 'ic-push', onclick: function () { if (pushSt === 'install') { RB.installGuide(); return; } RB.pushEnable().then(function (r) { if (r && r.ok === false) RB.toast(r.error === 'denied' ? t('push_denied') : RB.errMsg(r.error), 'err'); else RB.toast(t('ic_push_ok')); pushCheck(); }); } }, t('ic_push')) : null,
-        h('p', { class: 'sm', style: 'padding:0 6px' }, t('ic_tip')))
-    ], sig = frag.map(function (x) { return x.outerHTML; }).join('');
-    if (sig === view.sig) return;
-    view.sig = sig;
-    var side = view.el.querySelector('.ic-side'), y = side ? side.scrollTop : 0, a = document.activeElement, id = a && view.el.contains(a) ? a.id || a.getAttribute('data-ic') : '';
-    RB.clear(view.el); frag.forEach(function (x) { view.el.appendChild(x); });
-    view.el.querySelector('.ic-side').scrollTop = y;
-    var f = id && (document.getElementById(id) || view.el.querySelector('[data-ic="' + id + '"]')); if (f) f.focus({ preventScroll: true });
+        h('p', { class: 'sm', style: 'padding:0 6px' }, t('ic_tip'))))
+    ];
+    var a = document.activeElement, id = a && view.el.contains(a) ? a.id || a.getAttribute('data-ic') : '';
+    RB.patch(view.el, frag);
+    var f = id && !view.el.contains(document.activeElement) && (document.getElementById(id) || view.el.querySelector('[data-ic="' + id + '"]')); if (f) f.focus({ preventScroll: true });
   }
   function pushCheck() { RB.pushState().then(function (s) { pushSt = s; draw(); }); }
   function show() {
     if (view) return;
-    view = { el: h('section', { class: 'rdm icm', id: 'ic', tabindex: '-1', 'aria-label': t('ic') }), sig: '', lock: null };
+    view = { el: h('section', { class: 'rdm icm', id: 'ic', tabindex: '-1', 'aria-label': t('ic') }), lock: null };
     document.body.insertBefore(view.el, document.getElementById('sheets'));
     document.documentElement.classList.add('riding'); document.getElementById('app').inert = true;
     paint(); awake(); pushCheck(); view.el.focus({ preventScroll: true });
