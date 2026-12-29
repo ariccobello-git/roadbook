@@ -1,16 +1,16 @@
-/* Roadbook · Intercom (8.3.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
+/* Roadbook · Intercom (8.4.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
    lo chiama; «Scegli» e i preferiti aprono una stanza privata tra le persone scelte. Con l'app aperta compare «Rispondi», ad app chiusa arriva la notifica. Un altro tocco chiude il microfono.
    La voce passa da Cloudflare Realtime tramite la funzione «intercom» sul server, che controlla chi entra e chi può sentire cosa.
    Chi è in linea e chi parla arriva dal canale in tempo reale di Supabase (presenze). Niente viene registrato. */
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, L = window.RBL;
-  var TO = Object.keys(L.IC_TO), PLAYERS = 24, STALE_MS = 25000, TICK_MS = 5000, FAVS = 'rb.icfavs';
+  var TO = Object.keys(L.IC_TO), PLAYERS = 24, STALE_MS = 25000, TICK_MS = 5000, FAVS = 'rb.icfavs', LATER = 'rb.icpush';
   var C = null;      /* collegamento in corso */
   var W = null;      /* attesa di chiamate: solo il canale delle presenze, senza audio */
   var B = null;      /* campanello: sempre aperto, porta le chiamate a destinatari scelti anche a chi è già in linea altrove */
   var favs = [], swap = false;   /* preferiti, e se la Modalità Giro li mostra al posto dei gruppi */
-  var no = {}, ringing = null, pushSt = '';   /* chiamate già viste, avviso aperto, notifiche su questo telefono */
+  var no = {}, ringing = null, pushSt = '', noti = null;   /* chiamate già viste, avviso aperto, notifiche su questo telefono, chi le ha attive (null: non si sa) */
   var view = null;   /* schermata aperta: { el, sig, lock } */
   var band = null, players = [], ctx = null, hush = null;
 
@@ -133,7 +133,7 @@
     unwatch();
     var w = W = { run: run, key: '', on: {} }, code = RB.S.code;
     RB.fn('intercom', { a: 'watch', code: code, run: run }).then(function (r) {
-      if (r.ok && !B && RB.S.code === code) { B = { room: r.bell, tag: r.tag, key: newKey(), on: {} }; channel(B); loadFavs(); }
+      if (r.ok && !B && RB.S.code === code) { B = { room: r.bell, tag: r.tag, key: newKey(), on: {} }; channel(B); loadFavs(); loadNoti(); pushCheck(true); }
       if (W !== w) return;
       if (!r.ok) { w.failed = Date.now(); return; }
       w.room = r.room; channel(w);
@@ -281,7 +281,7 @@
   function speak(k) {
     var c = C;
     if (!c || c.opening) return;
-    unlock(); c.err = '';
+    unlock(); c.err = ''; if (c.to !== k) loadNoti();
     if (c.mic) {
       var same = c.to === k, tr = c.mic, old = c.to;
       if (same) { RB.feel('tap'); shutMic(c); return; }
@@ -341,8 +341,8 @@
       RB.icon('mic'), h('span', null, t('ic'), n ? h('small', null, t('ic_who', n)) : null));
   };
   function button() { var b = document.getElementById('h-ic'), x; if (b && (x = RB.icButton()).outerHTML !== b.outerHTML) b.replaceWith(x); }
-  RB.on('logout', function () { leave(); unwatch(); shutBell(); no = {}; favs = []; swap = false; });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) return; [C, W, B].forEach(function (c) { if (c && c.ws) c.ws.check(); }); if (!C) return; if (ctx.state !== 'running') ctx.resume().catch(function () {}); playAll(); awake(); tick(C); });
+  RB.on('logout', function () { leave(); unwatch(); shutBell(); no = {}; favs = []; swap = false; noti = null; pushSt = ''; });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) return; [C, W, B].forEach(function (c) { if (c && c.ws) c.ws.check(); }); if (B) pushCheck(); if (!C) return; if (ctx.state !== 'running') ctx.resume().catch(function () {}); playAll(); awake(); tick(C); });
   window.addEventListener('pagehide', function (e) { if (!e.persisted) leave(); });
 
   /* ---------- comandi: gli stessi nella schermata Intercom e nella Modalità Giro ---------- */
@@ -354,7 +354,31 @@
     if (C.blocked) return h('div', { class: 'ic-who wa', role: 'status' }, h('span', null, '🔇 ' + t('ic_paused_s')));
     return h('div', { class: 'ic-who', role: 'status' }, h('span', null, ps.length ? t('ic_quiet') : !C.grp ? t('ic_alone') : C.met ? t('ic_gone') : t('ic_waiting')));
   }
-  function note() { return C.err || (C.blocked ? t('ic_paused') : ''); }
+  function note() { var d; return C.err || (C.blocked ? t('ic_paused') : C.mic && !reach(C.to) && (d = deaf(C.to)).length ? t('ic_deaf', d.length > 2 ? t('ic_deaf_n', d.length) : names(d)) : ''); }
+  /* ---------- notifiche: senza, ad app chiusa la chiamata non arriva ---------- */
+  function mute(id) { return !!noti && noti.indexOf(id) < 0; }
+  function due() { var r = C.run && RB.run(C.run); return C.grp ? C.grp.ids : r ? L.icMembers(r, RB.signupsOf(r.id)) : []; }
+  /* chi, tra i chiamati non in linea, non ha le notifiche su nessun telefono */
+  function deaf(k) {
+    var on = peers().map(function (p) { return p.m; }), ids = C.grp || C.run ? due() : null, title = L.IC_TO[k];
+    return pickable().filter(function (m) { return mute(m.id) && on.indexOf(m.id) < 0 && (!ids || ids.indexOf(m.id) >= 0) && (!title || m.title === title); }).map(function (m) { return m.id; });
+  }
+  function loadNoti() { var code = RB.S.code; return RB.rpc('rc_ic_noti', { p_code: code }).then(function (r) { if (r.ok && r.ids && RB.S.code === code) { noti = r.ids; paint(); } }); }
+  /* first: all'accesso il telefono si registra a nome di chi è entrato, perché prima poteva usarlo un'altra persona */
+  function pushCheck(first) { RB.pushState().then(function (s) { if (!L.rideOrg(RB.S.me)) return; pushSt = s; draw(); pushCard(); if (first && s === 'on') RB.pushSync().then(loadNoti); }); }
+  function pushOn() {
+    if (pushSt === 'install') { RB.installGuide(); return; }
+    RB.pushEnable().then(function (r) { if (r && r.ok === false) RB.toast(r.error === 'denied' ? t('push_denied') : RB.errMsg(r.error), 'err'); else { RB.toast(t('ic_push_ok')); loadNoti(); } pushCheck(); });
+  }
+  /* riquadro in Home finché le notifiche sono spente; «Più tardi» lo nasconde per una settimana */
+  RB.icPushCard = function () {
+    var at = 0; try { at = +localStorage.getItem(LATER) || 0; } catch (e) {}
+    var show = L.rideOrg(RB.S.me) && ['off', 'install', 'denied'].indexOf(pushSt) >= 0 && Date.now() - at > 7 * 86400000;
+    return h('div', { id: 'h-push' }, show ? h('div', { class: 'card' }, h('h3', null, t('ic_push_t')), h('p', { class: 'sm' }, pushSt === 'install' ? t('ic_push_i') : pushSt === 'denied' ? t('ic_push_no') : t('ic_push_d')),
+      h('div', { class: 'h-two' }, h('button', { type: 'button', class: 'btn sec', id: 'h-push-later', onclick: function () { RB.feel('tap'); try { localStorage.setItem(LATER, String(Date.now())); } catch (e) {} pushCard(); } }, t('later')),
+        pushSt === 'denied' ? null : h('button', { type: 'button', class: 'btn pri', id: 'h-push-on', onclick: function () { RB.feel('tap'); pushOn(); } }, pushSt === 'install' ? t('ig_how') : t('push_on')))) : null);
+  };
+  function pushCard() { var o = document.getElementById('h-push'), x; if (o && (x = RB.icPushCard()).outerHTML !== o.outerHTML) o.replaceWith(x); }
   RB.icPanel = function (run, ride) {
     if (!C || (run && !C.grp && C.run !== run.id)) return [h('button', { type: 'button', class: 'join', id: 'ic-join', onclick: function () { RB.feel('tap'); join(run ? run.id : null); } }, RB.icon('mic'), t('ic_join'))];
     var out = [status()], n = note();
@@ -399,7 +423,7 @@
       RB.clear(list);
       all.filter(function (m) { return !q || RB.fullName(m).toLowerCase().indexOf(q) >= 0; }).forEach(function (m) {
         var on = sel.indexOf(m.id) >= 0;
-        list.appendChild(RB.row({ cls: 'aud-row', lead: RB.av(m, ''), title: RB.fullName(m), sub: RB.titleName(m.title), go: false, right: h('span', { class: 'aud-chk' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false' }),
+        list.appendChild(RB.row({ cls: 'aud-row', lead: RB.av(m, ''), title: RB.fullName(m), sub: RB.titleName(m.title) + (mute(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, right: h('span', { class: 'aud-chk' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false' }),
           onclick: function () { RB.feel('tap'); if (on) sel.splice(sel.indexOf(m.id), 1); else sel.push(m.id); people(); } }));
       });
       if (!list.children.length) list.appendChild(h('div', { class: 'empty' }, t('search_empty')));
@@ -433,14 +457,14 @@
 
   /* ---------- schermata ---------- */
   function people() {
-    var ps = peers(), l = h('div', { class: 'list', id: 'ic-list' }), seen = {}, run = C.run && RB.run(C.run), due = C.grp ? C.grp.ids : run ? L.icMembers(run, RB.signupsOf(run.id)) : [];
+    var ps = peers(), l = h('div', { class: 'list', id: 'ic-list' }), seen = {};
     ps.sort(function (a, b) { return !!b.to - !!a.to || nameOf(a).localeCompare(nameOf(b), 'it'); }).forEach(function (p) {
       seen[p.m] = 1; var m = RB.mem(p.m);
       l.appendChild(RB.row({ lead: m ? RB.av(m, 'sm') : RB.icon('user'), title: nameOf(p), go: false, cls: p.to ? 'talk' : '',
         sub: p.b ? t('ic_blocked') : !p.to ? t('ic_listens') : hears(p) ? t('ic_talks') : t('ic_talks_to', toName(p.to)) }));
     });
     /* nel Run e tra i destinatari scelti si vede anche chi manca */
-    due.map(RB.mem).filter(function (m) { return L.rideOrg(m) && !seen[m.id] && m.id !== RB.S.me.id; }).sort(RB.byName).forEach(function (m) { l.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: t('ic_away'), go: false, cls: 'away' })); });
+    due().map(RB.mem).filter(function (m) { return L.rideOrg(m) && !seen[m.id] && m.id !== RB.S.me.id; }).sort(RB.byName).forEach(function (m) { l.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: t('ic_away') + (mute(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, cls: 'away' })); });
     return l;
   }
   function draw() {
@@ -452,20 +476,19 @@
       RB.deep(h('div', { class: 'ic-main' }, RB.deep(h('div', { class: 'rd-ic', role: 'group', 'aria-label': t('ic') }, RB.icPanel(run || null))))),
       RB.deep(h('div', { class: 'ic-side' }, C.grp ? null : h('div', { class: 'ic-favs' }, favs.map(favButton), h('button', { type: 'button', id: 'ic-pick', onclick: function () { RB.feel('tap'); pick(); } }, RB.icon('plus'), h('span', null, t('ic_pick')))),
         h('h2', { id: 'ic-n' }, t('ic_who', ps.length + (C.state === 'on' ? 1 : 0))), l.children.length ? l : null,
-        pushSt === 'off' || pushSt === 'install' ? h('button', { type: 'button', class: 'btn sec', id: 'ic-push', onclick: function () { if (pushSt === 'install') { RB.installGuide(); return; } RB.pushEnable().then(function (r) { if (r && r.ok === false) RB.toast(r.error === 'denied' ? t('push_denied') : RB.errMsg(r.error), 'err'); else RB.toast(t('ic_push_ok')); pushCheck(); }); } }, t('ic_push')) : null,
+        pushSt === 'off' || pushSt === 'install' ? h('button', { type: 'button', class: 'btn sec', id: 'ic-push', onclick: pushOn }, t('ic_push')) : null,
         h('p', { class: 'sm', style: 'padding:0 6px' }, t('ic_tip'))))
     ];
     var a = document.activeElement, id = a && view.el.contains(a) ? a.id || a.getAttribute('data-ic') : '';
     RB.patch(view.el, frag);
     var f = id && !view.el.contains(document.activeElement) && (document.getElementById(id) || view.el.querySelector('[data-ic="' + id + '"]')); if (f) f.focus({ preventScroll: true });
   }
-  function pushCheck() { RB.pushState().then(function (s) { pushSt = s; draw(); }); }
   function show() {
     if (view) return;
     view = { el: h('section', { class: 'rdm icm', id: 'ic', tabindex: '-1', 'aria-label': t('ic') }), lock: null };
     document.body.insertBefore(view.el, document.getElementById('sheets'));
     document.documentElement.classList.add('riding'); document.getElementById('app').inert = true;
-    paint(); awake(); pushCheck(); view.el.focus({ preventScroll: true });
+    paint(); awake(); pushCheck(); loadNoti(); view.el.focus({ preventScroll: true });
   }
   function hide() {
     if (!view) return;

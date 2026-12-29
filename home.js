@@ -250,6 +250,7 @@
     root.appendChild(h('div', { class: 'h-two' },
       h('button', { type: 'button', class: 'btn sec h-qr', id: 'h-qr', onclick: function () { RB.feel('tap'); RB.cardSheet(); } }, RB.icon('qr'), h('span', null, t('h_my_qr'))),
       RB.icButton()));
+    root.appendChild(RB.icPushCard());
     var db = RB.draftBanner(); if (db) root.appendChild(db);
     var nx = upcoming()[0];
     /* meteo pericoloso e revisioni da approvare: gli stessi avvisi in cima ai Run */
