@@ -12,6 +12,10 @@
     if (Notification.permission === 'denied') return Promise.resolve('denied');
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && Notification.permission === 'granted' ? 'on' : 'off'; }, function () { return 'off'; });
   };
+  /* registra di nuovo un telefono già attivo a nome di chi è entrato */
+  RB.pushSync = function () {
+    return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s ? RB.rpc('rc_push_save', { p_code: RB.S.code, p_sub: s.toJSON() }) : { ok: false }; }).catch(function () { return { ok: false }; });
+  };
   RB.pushEnable = function () {
     return Notification.requestPermission().then(function (p) {
       if (p !== 'granted') return { ok: false, error: 'denied' };

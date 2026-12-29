@@ -984,8 +984,9 @@ html.riding body{overflow:hidden}
 .ic-side .row .rt b{font-size:18px}.ic-side .row .rt span{font-size:15px}
 .ic-side .row.talk{background:rgba(47,180,85,.18)}.ic-side .row.away{opacity:.6}
 .rd-btns{flex:none;display:flex;gap:8px}
+/* i pezzi della fascia cambiano da soli: il tocco va al pulsante, altrimenti si perde se cambiano mentre si preme */
 .ic-band{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;width:min(calc(100% - 24px),540px);min-height:56px;padding:8px 16px;border-radius:20px;background:#1c1c24;color:#fff;font-size:17px;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.ic-band span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-band>*{pointer-events:none}.ic-band span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ic-band.on{background:#14702f;animation:icTalk 1s ease-in-out infinite}.ic-band.me{background:#c4221a}
 html.riding .ic-band{display:none}
 .ic-who.call{background:#0b4da2;color:#fff;animation:icCall 1.2s ease-in-out infinite}
@@ -1008,3 +1009,4 @@ html.icing .view{padding-bottom:calc(164px + env(safe-area-inset-bottom))}
 @media(max-height:620px) and (orientation:portrait){.icm .rd-ic button{min-height:68px}.icm .ic-who{min-height:56px;font-size:20px}}
 @media(orientation:landscape) and (max-height:430px){.icm .rd-ic button{min-height:64px;font-size:18px}.icm .ic-who{min-height:52px;font-size:19px}}
 @media(max-width:340px){.rd-btns .rd-exit{padding:0 12px}.rd-btns .rd-exit .ic{display:none}}
+#h-push:empty{display:none}#h-push .card{margin:0 0 14px}#h-push h3{margin:0 0 4px}#h-push .h-two{margin:12px 0 0}#h-push .btn{margin:0}#h-push-later{color:inherit}
