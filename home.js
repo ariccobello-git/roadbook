@@ -249,7 +249,7 @@
     /* tessera con il QR a un tocco, sopra la piega: al ritrovo si mostra senza cercarla */
     root.appendChild(h('div', { class: 'h-two' },
       h('button', { type: 'button', class: 'btn sec h-qr', id: 'h-qr', onclick: function () { RB.feel('tap'); RB.cardSheet(); } }, RB.icon('qr'), h('span', null, t('h_my_qr'))),
-      h('button', { type: 'button', class: 'btn sec h-qr', id: 'h-ic', onclick: function () { RB.feel('tap'); RB.icOpen(); } }, RB.icon('mic'), h('span', null, t('ic')))));
+      RB.icButton()));
     var db = RB.draftBanner(); if (db) root.appendChild(db);
     var nx = upcoming()[0];
     /* meteo pericoloso e revisioni da approvare: gli stessi avvisi in cima ai Run */

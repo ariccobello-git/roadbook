@@ -192,9 +192,10 @@
   };
   /* link ricevuto: dopo l'accesso si apre direttamente il Run */
   RB.openFromLink = function () {
-    var m = /#(run|lost)=([0-9a-f-]{36})/i.exec(location.hash || '');
+    var m = /#(?:(run|lost)=([0-9a-f-]{36})|(ic)$)/i.exec(location.hash || '');
     if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    if (m[3]) { RB.icFromLink(); return; }
     if (m[1] === 'lost') { RB.lostFromLink(m[2]); return; }
     if (RB.run(m[2])) RB.openRun(m[2]); else RB.toast(t('inv_notfound'), 'err');
   };
