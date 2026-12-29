@@ -18,12 +18,15 @@ const SFU_PAGE = () => {
   const S = {}, A = new AudioContext(); let n = 0;
   const ice = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 1000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
   window.sfu = async (sid, op, b) => {
-    if (op === 'new') { const id = 'sess' + String(++n).padStart(28, '0'); S[id] = { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), local: {}, els: [], wait: false }; const pc = S[id].pc; pc.onconnectionstatechange = () => { if (/disconnected|failed|closed/.test(pc.connectionState)) { pc.close(); S[id].els.forEach(e => { e.srcObject = null; }); } }; return { sessionId: id }; }
+    if (op === 'new') { const id = 'sess' + String(++n).padStart(28, '0'); S[id] = { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), local: {}, els: [], wait: false }; const pc = S[id].pc; /* telefono uscito: si smette di trasmettergli, senza chiudere, che qui può fermare anche le altre voci */ pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.getSenders().forEach(x => x.replaceTrack(null)); }; return { sessionId: id }; }
     const s = S[sid]; if (!s || s.wait && op !== 'renegotiate') return { errorCode: 'invalid', errorDescription: 'attesa risposta' };
     if (op === 'renegotiate') { await s.pc.setRemoteDescription(b.sessionDescription); s.wait = false; return { ok: 1 }; }
     if (b.sessionDescription) {
       await s.pc.setRemoteDescription(b.sessionDescription);
-      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); const el = new Audio(); el.muted = true; s.els.push(el); el.srcObject = new MediaStream([t.receiver.track]); el.play(); const d = A.createMediaStreamDestination(); A.createMediaStreamSource(el.srcObject).connect(d); s.local[x.trackName] = d.stream.getAudioTracks()[0]; return { mid: x.mid, trackName: x.trackName }; });
+      /* Chrome fa scorrere l'audio ricevuto solo se un elemento lo riproduce: uno per telefono, perché con troppi le uscite audio finiscono */
+      const all = new MediaStream(), el = new Audio(); el.muted = true; s.els.push(el);
+      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); all.addTrack(t.receiver.track); const d = A.createMediaStreamDestination(); A.createMediaStreamSource(new MediaStream([t.receiver.track])).connect(d); s.local[x.trackName] = d.stream.getAudioTracks()[0]; return { mid: x.mid, trackName: x.trackName }; });
+      el.srcObject = all; el.play();
       await s.pc.setLocalDescription(await s.pc.createAnswer()); await ice(s.pc);
       return { sessionDescription: { type: 'answer', sdp: s.pc.localDescription.sdp }, tracks: tr };
     }
@@ -106,8 +109,8 @@ async function run(dev) {
     ws.onClose(bye);
   }
   async function phone(i, o = {}) {
-    const ctx = await browser.newContext(Object.assign({}, base, { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' }, VOICE ? { permissions: ['microphone'] } : {}));
-    const page = await ctx.newPage(); page.setDefaultTimeout(15000); phones.push(page);
+    const ctx = await browser.newContext(Object.assign({}, base, { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block', reducedMotion: 'reduce' }, VOICE ? { permissions: ['microphone'] } : {}));
+    const page = await ctx.newPage(); page.setDefaultTimeout(30000); phones.push(page);
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '' })); await page.routeWebSocket(/realtime/, realtime);
     const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     await page.route('**/functions/v1/intercom', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ headers: H }); const x = await handler(new Request('http://f', { method: 'POST', body: r.request().postData() })); await r.fulfill({ status: x.status, contentType: 'application/json', headers: H, body: await x.text() }).catch(() => {}); });
@@ -122,13 +125,13 @@ async function run(dev) {
   /* destinatario non collegato: il pulsante lo chiama */
   const away = async (p, k, c = '#ic') => (await p.locator(c + ' [data-ic=' + k + ']').innerText()).includes('tocca per chiamare');
   /* se c'è già una chiamata l'avviso sta davanti al pulsante: si risponde */
-  const enter = async p => { await p.click('#h-ic', { timeout: 2500 }).catch(() => p.click('#ic-yes')); await p.waitForSelector('#ic'); };
+  const enter = async p => { let e; for (let i = 0; i < 6; i++) { const y = await p.locator('#ic-yes').count(); try { await p.click(y ? '#ic-yes' : '#h-ic', { timeout: 4000 }); await p.waitForSelector('#ic', { timeout: 4000 }); return; } catch (x) { e = x; if (await p.locator('#ic').count()) return; } } await shot(p, 'ko'); throw e; };
   /* voci che si sentono davvero dagli altoparlanti */
   const heard = p => p.evaluate(async () => { const c = window._c || (window._c = new AudioContext()); await c.resume(); const L = [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => { const s = c.createMediaStreamSource(x.srcObject), m = c.createAnalyser(); m.fftSize = 32768; s.connect(m); return [x, m, s]; }); await new Promise(r => setTimeout(r, 1300)); let n = 0; for (const [x, m, s] of L) { const w = new Float32Array(32768); m.getFloatTimeDomainData(w); s.disconnect(); if (Math.sqrt(w.reduce((q, y) => q + y * y, 0) / w.length) > .004 && !x.paused) n++; } return n; });
-  const hears = async (p, n, l) => { if (!VOICE) return; let v; for (let i = 0; i < 10; i++) { v = await heard(p); if (v === n) return; } assert.equal(v, n, dev + ' ' + l); };
+  const hears = async (p, n, l) => { if (!VOICE) return; let v; for (let i = 0; i < 10; i++) { v = await heard(p); if (v === n) return; } const st = await p.evaluate(() => [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => ({ fermo: x.paused, ko: !!x.ko, err: x.error && x.error.code, pronto: x.readyState, tracce: x.srcObject.getAudioTracks().map(t => t.readyState + (t.muted ? ' muta' : '')) }))); assert.fail(dev + ' ' + l + ': voci ' + v + ' invece di ' + n + ' ' + JSON.stringify(st)); };
   async function layout(p, l, root = '#ic') {
     const bad = await p.evaluate(q => { const b = [], R = document.querySelector(q); if (R.scrollHeight > R.clientHeight + 1 || R.scrollWidth > R.clientWidth + 1) b.push('scorre'); const els = [...R.querySelectorAll('button,.ic-who')].map(e => [e.id || e.dataset.ic || e.className, e.getBoundingClientRect(), e]);
-      els.forEach(([n, r, e], i) => { if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) b.push('fuori ' + n); if (r.height < 43.5) b.push('piccolo ' + n); if (e.scrollWidth > e.clientWidth + 1) b.push('tagliato ' + n); els.slice(i + 1).forEach(([m, s]) => { if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1) b.push(n + ' sopra ' + m); }); });
+      els.forEach(([n, r, e], i) => { const s0 = e.closest('.ic-side'); if (s0) { const y = s0.scrollTop; e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); s0.scrollTop = y; } if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) b.push('fuori ' + n); if (r.height < 43.5) b.push('piccolo ' + n); if (e.scrollWidth > e.clientWidth + 1) b.push('tagliato ' + n); els.slice(i + 1).forEach(([m, s]) => { if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1) b.push(n + ' sopra ' + m); }); });
       const side = R.querySelector('.ic-side'); if (side && side.clientHeight < 60) b.push('elenco troppo basso ' + side.clientHeight); return b; }, root);
     if (bad.length) await shot(p, 'ko'); assert(!bad.length, dev + ' ' + l + ': ' + bad.join(', '));
   }

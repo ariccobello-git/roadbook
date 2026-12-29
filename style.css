@@ -984,7 +984,7 @@ html.riding .ic-band{display:none}
 .ic-who.call{background:#0b4da2;color:#fff;animation:icCall 1.2s ease-in-out infinite}
 @keyframes icCall{50%{background:#1764c4}}
 .h-ic{background:#14702f;color:#fff;font-weight:700}.h-ic small{display:block;font-size:13px;font-weight:600;line-height:1.2}
-.h-ic.live{animation:icTalk 1s ease-in-out infinite}
+.h-ic.live{animation:icTalk 1s ease-in-out 5}
 .h-ic.off{background:transparent;color:var(--mu);box-shadow:none;font-weight:500;opacity:.7}
 .icm #ic-push{margin:12px 0 4px}
 .ic-ring{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:min(calc(100% - 24px),540px);padding:18px 16px 16px;border-radius:24px;background:#1c1c24;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
