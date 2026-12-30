@@ -4,6 +4,8 @@
 const pw = require(process.env.PW || 'playwright'), assert = require('assert');
 const BASE = process.env.BASE || 'http://127.0.0.1:8123/', NATIVE = process.env.ENGINE === 'native';
 const K = c => c.repeat(64);
+/* senza permesso del microfono il browser nasconde l'indirizzo dietro un nome .local, che sui Mac di prova non si risolve: si rimette quello vero */
+const HOST = (Object.values(require('os').networkInterfaces()).flat().find(x => x.family === 'IPv4' && !x.internal) || { address: '127.0.0.1' }).address;
 
 async function run(name) {
   const browser = await pw[name].launch(name === 'chromium' ? { args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } : {});
@@ -23,11 +25,11 @@ async function run(name) {
   }, [K('a'), K('b'), K('c')]);
   assert.deepEqual(u, { sizes: [29, 29, 29, 29, 29], clear: false, head: true, back: true, next: 5, wrong: 0, old: 0, spoiled: 0, plain: 0, empty: 0, ivs: 8, same: false }); done.push('formato, chiavi e manomissioni');
 
-  const r = await page.evaluate(async ([a, b]) => {
+  const r = await page.evaluate(async ([a, b, host]) => {
     if (!window.RTCPeerConnection || !window.RTCRtpScriptTransform) return null;
     const vault = new Worker('ic-crypto.js'), A = new AudioContext(), o = A.createOscillator(), d = A.createMediaStreamDestination(); o.connect(d); o.start(); A.resume().catch(() => {});
     const link = async (tx, rx) => {
-      const p = new RTCPeerConnection(), q = new RTCPeerConnection(); p.onicecandidate = e => q.addIceCandidate(e.candidate || undefined).catch(() => {}); q.onicecandidate = e => p.addIceCandidate(e.candidate || undefined).catch(() => {});
+      const p = new RTCPeerConnection(), q = new RTCPeerConnection(); const real = x => x.replace(/[\w-]+\.local/g, host), give = (from, to) => { from.onicecandidate = e => { if (e.candidate && e.candidate.candidate) to.addIceCandidate({ candidate: real(e.candidate.candidate), sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex }).catch(() => {}); }; }; give(p, q); give(q, p);
       const t = p.addTransceiver(d.stream.getAudioTracks()[0].clone(), { direction: 'sendonly' }); if (tx) t.sender.transform = new RTCRtpScriptTransform(vault, { op: 'enc', keys: tx });
       const el = new Audio(); el.volume = .1; q.ontrack = e => { if (rx) e.receiver.transform = new RTCRtpScriptTransform(vault, { op: 'dec', keys: rx }); el.srcObject = new MediaStream([e.track]); el.play().catch(() => {}); };
       await p.setLocalDescription(await p.createOffer()); await q.setRemoteDescription(p.localDescription); await q.setLocalDescription(await q.createAnswer()); await p.setRemoteDescription(q.localDescription);
@@ -36,7 +38,7 @@ async function run(name) {
     };
     const plain = await link(null, null); if (!plain.packets || !plain.energy) return { plain };
     return { plain, good: await link([[1, a]], [[1, a]]), bad: await link([[1, a]], [[1, b]]), clear: await link(null, [[1, a]]) };
-  }, [K('a'), K('b')]);
+  }, [K('a'), K('b'), HOST]);
   /* un motore senza rete o senza audio, qui, non può dire nulla: si dichiara, non si finge */
   if (!r || !r.good) done.push('WebRTC non provabile in questo motore ' + JSON.stringify(r));
   else { assert(r.good.energy > .05, 'con la chiave giusta non si sente: ' + JSON.stringify(r)); assert(r.bad.packets > 50 && r.bad.energy < .001, 'con la chiave sbagliata si sente qualcosa: ' + JSON.stringify(r)); assert(r.clear.packets > 50 && r.clear.energy < .001, 'voce in chiaro accettata: ' + JSON.stringify(r)); done.push('WebRTC vero: sente solo chi ha la chiave'); }
