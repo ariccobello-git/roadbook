@@ -161,8 +161,9 @@ async function run(devName) {
   await page.evaluate(() => RB.runForm(null, {})); await page.waitForSelector('#rf-title');
   const gpx = path.join(__dirname, 'giro.gpx'); fs.writeFileSync(gpx, '<?xml version="1.0"?><gpx><wpt lat="41.9" lon="12.5"><name>Bar Ostia</name></wpt><wpt lat="42.0" lon="12.7"><name>Pranzo</name></wpt></gpx>');
   const gsel = '#rf-gpx'; if (!(await page.locator(gsel).count())) { const more = page.locator('.sheet.in .row:has-text("Tappe")'); if (await more.count()) await more.first().click(); }
-  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click(gsel)]); await fc2.setFiles(gpx);
-  await page.waitForFunction(() => /2 tappe importate/.test(document.body.innerText), null, { timeout: 5000 }); ok('GPX importato nelle tappe'); fs.unlinkSync(gpx);
+  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click(gsel)]);
+  /* l'avviso resta 2 secondi: lo si aspetta da prima, su un motore lento setFiles può finire dopo */
+  await Promise.all([page.waitForFunction(() => /2 tappe importate/.test(document.body.innerText), null, { timeout: 10000 }), fc2.setFiles(gpx)]); ok('GPX importato nelle tappe'); fs.unlinkSync(gpx);
 
   await noOverflow('fine'); await ctx.close(); await browser.close();
   return { res, errors };
@@ -174,7 +175,7 @@ async function run(devName) {
   let fail = 0; const rows = [];
   for (const d of list) {
     try { const { res, errors } = await run(d); if (errors.length) { fail++; rows.push(`FAIL  ${d}: errori console\n   ` + errors.slice(0, 3).join('\n   ')); } else rows.push(`OK    ${d}: ${res.length} controlli`); }
-    catch (e) { fail++; rows.push(`FAIL  ${d}: ${String(e.message).split('\n').slice(0, 6).join(' | ')}`); }
+    catch (e) { fail++; rows.push(`FAIL  ${d}: ${String(e.message).split('\n').slice(0, 6).join(' | ')} ${(/extras\.test\.js:\d+/.exec(e.stack) || [''])[0]}`); }
   }
   console.log(rows.join('\n')); console.log(fail ? `PROBLEMI ${fail}` : 'TUTTI OK'); process.exit(fail ? 1 : 0);
 })();

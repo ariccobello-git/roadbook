@@ -67,7 +67,7 @@ async function run(devName) {
   await noOverflow(page, 'informativa'); ok('P1 informativa al primo accesso, si chiude solo con «Ho capito»');
   await page.locator('#gd-ok').scrollIntoViewIfNeeded(); await page.click('#gd-ok'); await noSheet(page);
   assert(log.some(l => l.fn === 'rc_gdpr' && l.body.p_accept === true), 'P2 accettazione non inviata');
-  assert.equal(await page.evaluate(() => localStorage.getItem('rb.gdpr.' + RB.S.me.id)), '1');
+  assert.equal(await page.evaluate(() => localStorage.getItem('rb.gdpr2.' + RB.S.me.id)), '1');
   /* nuovo accesso sullo stesso telefono: nessuna domanda al server, nessuna informativa */
   const n0 = log.filter(l => l.fn === 'rc_gdpr').length;
   await page.evaluate(() => RB.logout('')); await login(); await page.waitForTimeout(800);

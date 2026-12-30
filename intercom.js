@@ -1,7 +1,7 @@
-/* Roadbook · Intercom (8.5.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
+/* Roadbook · Intercom (8.6.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
    lo chiama; «Scegli» e i preferiti aprono una stanza privata tra le persone scelte. Con l'app aperta compare «Rispondi», ad app chiusa arriva la notifica. Un altro tocco chiude il microfono.
    La voce passa da Cloudflare Realtime tramite la funzione «intercom» sul server, che controlla chi entra e chi può sentire cosa.
-   Chi è in linea e chi parla arriva dal canale in tempo reale di Supabase (presenze). Niente viene registrato. */
+   Chi è in linea e chi parla arriva dal canale in tempo reale di Supabase (presenze). La voce è cifrata da telefono a telefono (ic-crypto.js): Cloudflare non può ascoltarla. Niente viene registrato. */
 (function () {
   'use strict';
   var RB = window.RB, h = RB.h, t = RB.t, L = window.RBL;
@@ -12,10 +12,10 @@
   var favs = [], swap = false;   /* preferiti, e se la Modalità Giro li mostra al posto dei gruppi */
   var no = {}, ringing = null, pushSt = '', noti = null;   /* chiamate già viste, avviso aperto, notifiche su questo telefono, chi le ha attive (null: non si sa) */
   var view = null;   /* schermata aperta: { el, sig, lock } */
-  var band = null, players = [], ctx = null, hush = null;
+  var band = null, players = [], ctx = null, hush = null, vault = null;
 
   function toName(k) { return C && C.grp ? grpName() : k === 'all' ? t('ic_to_all') : k === 'dir' ? t('ic_to_dir') : k === 'safety' ? t('ic_to_safety') : t('ic_to_hrc'); }
-  function supported() { return !!(window.RTCPeerConnection && window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)); }
+  function supported() { return !!(window.RTCPeerConnection && window.RTCRtpScriptTransform && window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)); }
 
   /* ---------- altoparlanti ----------
      Safari fa partire l'audio solo da un tocco: si sbloccano tutti nel tocco d'ingresso e poi si riusano.
@@ -132,7 +132,7 @@
     if (W && W.run === run && !(W.failed && Date.now() - W.failed > 60000)) { ring(); return; }
     unwatch();
     var w = W = { run: run, key: '', on: {} }, code = RB.S.code;
-    RB.fn('intercom', { a: 'watch', code: code, run: run }).then(function (r) {
+    RB.fn('intercom', { a: 'watch', e: 1, code: code, run: run }).then(function (r) {
       if (r.ok && !B && RB.S.code === code) { B = { room: r.bell, tag: r.tag, key: newKey(), on: {} }; channel(B); loadFavs(); loadNoti(); pushCheck(); }
       if (W !== w) return;
       if (!r.ok) { w.failed = Date.now(); return; }
@@ -179,26 +179,32 @@
   /* nel silenzio si manda quasi nulla: risparmia i dati del telefono */
   function dtx(sdp) { return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g, function (m, n, p) { return /usedtx/.test(p) ? m : 'a=fmtp:' + n + ' ' + p + ';usedtx=1'; }); }
 
+  /* senza chiavi non si parte: la voce non deve mai uscire in chiaro */
+  function cipher(c, op) {
+    if (!vault) vault = new Worker('ic-crypto.js');
+    return new RTCRtpScriptTransform(vault, { op: op, keys: c.keys });
+  }
+
   function connect(c) {
     var pc, gen = ++c.gen;
     function live() { if (C !== c || c.gen !== gen) { if (pc) pc.close(); throw new Error('superato'); } }
     clearTimeout(c.again); drop(c);
     c.state = c.sid ? 'retry' : 'join'; paint();
-    return RB.fn('intercom', { a: 'join', code: RB.S.code, run: c.run, g: c.grp ? c.grp.g : '', with: c.grp && !c.grp.g ? c.grp.ids : null }).then(function (r) {
+    return RB.fn('intercom', { a: 'join', e: 1, code: RB.S.code, run: c.run, g: c.grp ? c.grp.g : '', with: c.grp && !c.grp.g ? c.grp.ids : null }).then(function (r) {
       live();
       if (!r.ok) { var e = new Error(r.error); e.code = r.error; throw e; }
-      c.pass = r.pass; c.sid = r.sid;
+      c.pass = r.pass; c.sid = r.sid; c.keys = r.keys;
       if (c.grp) { c.grp.g = r.g; c.grp.o = r.o; c.grp.rings = r.rings; c.grp.ids = r.with.filter(function (x) { return x !== RB.S.me.id; }); }
       if (!c.ws) { c.room = r.room; channel(c); }
       pc = c.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' });
-      pc.ontrack = function (ev) { var g = c.byMid[ev.transceiver.mid]; if (g) { g.track = ev.track; speaker(g); } };
+      pc.ontrack = function (ev) { var g = c.byMid[ev.transceiver.mid]; if (g) { ev.receiver.transform = cipher(c, 'dec'); g.track = ev.track; speaker(g); } };
       pc.onconnectionstatechange = function () {
         if (c.pc !== pc) return;
         clearTimeout(c.lost);
         if (pc.connectionState === 'failed') retry(c); else if (pc.connectionState === 'disconnected') c.lost = setTimeout(function () { if (c.pc === pc) retry(c); }, 6000);
       };
       var quiet = hush.getAudioTracks()[0];
-      TO.forEach(function (k) { c.out[k] = pc.addTransceiver(quiet.clone(), { direction: 'sendonly' }); });
+      TO.forEach(function (k) { c.out[k] = pc.addTransceiver(quiet.clone(), { direction: 'sendonly' }); c.out[k].sender.transform = cipher(c, 'enc'); });
       if (c.mic) c.out[c.to].sender.replaceTrack(c.mic);
       return pc.createOffer();
     }).then(function (o) { return pc.setLocalDescription(o); }).then(function () { return gathered(pc); }).then(function () {

@@ -30,12 +30,15 @@
   RB.patch = function (el, kids) {
     function html(n) { return n.outerHTML || n.textContent; }
     function mark(n) { if (n._deep) [].forEach.call(n.childNodes, mark); else n._sig = html(n); }
+    function same(o, n) { return o === n || (n._deep ? o._deep === n._deep : !o._deep && o._sig === n._sig); }
+    kids.forEach(function (n) { if (n.parentNode !== el) mark(n); });
     kids.forEach(function (n, i) {
-      var o = el.childNodes[i];
-      if (o === n) return;
-      if (n._deep && o && o._deep === n._deep) { RB.patch(o, [].slice.call(n.childNodes)); return; }
-      mark(n); if (o && !n._deep && o._sig === n._sig) return;
-      if (o) el.replaceChild(n, o); else el.appendChild(n);
+      var o = el.childNodes[i], j = i;
+      /* un pezzo comparso o sparito più su non fa rifare quelli che seguono */
+      while (el.childNodes[j] && !same(el.childNodes[j], n)) j++;
+      if (o && el.childNodes[j]) { while (j-- > i) el.removeChild(el.childNodes[i]); o = el.childNodes[i]; if (o !== n && n._deep) RB.patch(o, [].slice.call(n.childNodes)); }
+      else if (o && !kids.slice(i + 1).some(function (k) { return same(o, k); })) el.replaceChild(n, o);
+      else el.insertBefore(n, o || null);
     });
     while (el.childNodes.length > kids.length) el.removeChild(el.lastChild);
   };
