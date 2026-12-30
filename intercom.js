@@ -1,4 +1,4 @@
-/* Roadbook · Intercom (8.4.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
+/* Roadbook · Intercom (8.5.0): solo per l'Organizzazione, a chiamata. Un tocco sul destinatario apre il microfono e, se non è collegato,
    lo chiama; «Scegli» e i preferiti aprono una stanza privata tra le persone scelte. Con l'app aperta compare «Rispondi», ad app chiusa arriva la notifica. Un altro tocco chiude il microfono.
    La voce passa da Cloudflare Realtime tramite la funzione «intercom» sul server, che controlla chi entra e chi può sentire cosa.
    Chi è in linea e chi parla arriva dal canale in tempo reale di Supabase (presenze). Niente viene registrato. */
@@ -133,7 +133,7 @@
     unwatch();
     var w = W = { run: run, key: '', on: {} }, code = RB.S.code;
     RB.fn('intercom', { a: 'watch', code: code, run: run }).then(function (r) {
-      if (r.ok && !B && RB.S.code === code) { B = { room: r.bell, tag: r.tag, key: newKey(), on: {} }; channel(B); loadFavs(); loadNoti(); pushCheck(true); }
+      if (r.ok && !B && RB.S.code === code) { B = { room: r.bell, tag: r.tag, key: newKey(), on: {} }; channel(B); loadFavs(); loadNoti(); pushCheck(); }
       if (W !== w) return;
       if (!r.ok) { w.failed = Date.now(); return; }
       w.room = r.room; channel(w);
@@ -364,8 +364,9 @@
     return pickable().filter(function (m) { return mute(m.id) && on.indexOf(m.id) < 0 && (!ids || ids.indexOf(m.id) >= 0) && (!title || m.title === title); }).map(function (m) { return m.id; });
   }
   function loadNoti() { var code = RB.S.code; return RB.rpc('rc_ic_noti', { p_code: code }).then(function (r) { if (r.ok && r.ids && RB.S.code === code) { noti = r.ids; paint(); } }); }
-  /* first: all'accesso il telefono si registra a nome di chi è entrato, perché prima poteva usarlo un'altra persona */
-  function pushCheck(first) { RB.pushState().then(function (s) { if (!L.rideOrg(RB.S.me)) return; pushSt = s; draw(); pushCard(); if (first && s === 'on') RB.pushSync().then(loadNoti); }); }
+  function pushCheck() { RB.pushState().then(function (s) { if (!L.rideOrg(RB.S.me)) return; pushSt = s; draw(); pushCard(); }); }
+  RB.icPushCheck = function () { if (L.rideOrg(RB.S.me)) { loadNoti(); pushCheck(); } };
+  RB.icPushLater = function () { try { localStorage.setItem(LATER, String(Date.now())); } catch (e) {} pushCard(); };
   function pushOn() {
     if (pushSt === 'install') { RB.installGuide(); return; }
     RB.pushEnable().then(function (r) { if (r && r.ok === false) RB.toast(r.error === 'denied' ? t('push_denied') : RB.errMsg(r.error), 'err'); else { RB.toast(t('ic_push_ok')); loadNoti(); } pushCheck(); });
@@ -373,9 +374,9 @@
   /* riquadro in Home finché le notifiche sono spente; «Più tardi» lo nasconde per una settimana */
   RB.icPushCard = function () {
     var at = 0; try { at = +localStorage.getItem(LATER) || 0; } catch (e) {}
-    var show = L.rideOrg(RB.S.me) && ['off', 'install', 'denied'].indexOf(pushSt) >= 0 && Date.now() - at > 7 * 86400000;
+    var show = L.rideOrg(RB.S.me) && !RB.pushRefused() && ['off', 'install', 'denied'].indexOf(pushSt) >= 0 && Date.now() - at > 7 * 86400000;
     return h('div', { id: 'h-push' }, show ? h('div', { class: 'card' }, h('h3', null, t('ic_push_t')), h('p', { class: 'sm' }, pushSt === 'install' ? t('ic_push_i') : pushSt === 'denied' ? t('ic_push_no') : t('ic_push_d')),
-      h('div', { class: 'h-two' }, h('button', { type: 'button', class: 'btn sec', id: 'h-push-later', onclick: function () { RB.feel('tap'); try { localStorage.setItem(LATER, String(Date.now())); } catch (e) {} pushCard(); } }, t('later')),
+      h('div', { class: 'h-two' }, h('button', { type: 'button', class: 'btn sec', id: 'h-push-later', onclick: function () { RB.feel('tap'); RB.icPushLater(); } }, t('later')),
         pushSt === 'denied' ? null : h('button', { type: 'button', class: 'btn pri', id: 'h-push-on', onclick: function () { RB.feel('tap'); pushOn(); } }, pushSt === 'install' ? t('ig_how') : t('push_on')))) : null);
   };
   function pushCard() { var o = document.getElementById('h-push'), x; if (o && (x = RB.icPushCard()).outerHTML !== o.outerHTML) o.replaceWith(x); }

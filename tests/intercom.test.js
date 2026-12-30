@@ -1,4 +1,4 @@
-// 8.4.0: Intercom a chiamata, solo per l'Organizzazione. Più telefoni insieme, con la vera funzione del server (supabase/functions/intercom) davanti a un finto Cloudflare.
+// 8.5.0: Intercom a chiamata, solo per l'Organizzazione. Più telefoni insieme, con la vera funzione del server (supabase/functions/intercom) davanti a un finto Cloudflare.
 // Con Chromium la voce passa davvero (WebRTC, microfono finto) e se ne misura il livello; con gli altri motori si provano schermate e regole.
 // Uso: node intercom.test.js [dispositivo|all] · SHOTS=<cartella> salva le schermate · richiede Node 22.18 o successivo
 const pw = require(process.env.PW || 'playwright');
@@ -125,7 +125,7 @@ async function run(dev) {
       await r.fulfill({ contentType: 'application/json', body: JSON.stringify(out), headers: H }); });
     await page.addInitScript(x => { try { localStorage.setItem('rb.tour', '1'); localStorage.setItem('rb.hint', '1'); if (x) localStorage.setItem('rb.pref', JSON.stringify(x)); } catch (e) {} }, o.pref || null); await page.addInitScript(SAFARI); if (!VOICE) await page.addInitScript(FAKE_RTC);
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load|favicon|net::|CORS request|Navigated away|access control checks/.test(m.text())) errors.push(m.text()); });
-    if (o.sub) await page.addInitScript(() => { const reg = { pushManager: { getSubscription: () => Promise.resolve({ endpoint: 'https://push.test/1', toJSON: () => ({ endpoint: 'https://push.test/1', keys: {} }) }) } }; Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve(reg), register: () => Promise.resolve(reg), addEventListener() {} } }); window.PushManager = window.PushManager || function () {}; window.Notification = Object.assign(function () {}, { permission: 'granted' }); });
+    if (o.sub) await page.addInitScript(() => { const reg = { pushManager: { getSubscription: () => Promise.resolve({ endpoint: 'https://push.test/1', toJSON: () => ({ endpoint: 'https://push.test/1', keys: {} }) }) } }; Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve(reg), register: () => Promise.resolve(reg), addEventListener() {}, getRegistration: () => Promise.resolve(reg) } }); window.PushManager = window.PushManager || function () {}; window.Notification = Object.assign(function () {}, { permission: 'granted' }); });
     await page.goto(BASE); await page.fill('#code', CODE(i)); await page.click('button.btn.pri'); await page.waitForSelector('#h-ic'); return page;
   }
   const has = (p, s, sel = 'body') => p.waitForFunction(([s, q]) => { const e = document.querySelector(q); return e && e.innerText.includes(s); }, [s, sel]).catch(async () => { await shot(p, 'ko'); throw new Error('manca «' + s + '» in ' + sel + ': ' + (await p.evaluate(q => (document.querySelector(q) || document.body).innerText, sel)).slice(0, 400) + ' · altri: ' + (await Promise.all(phones.map(x => x.evaluate(() => (document.querySelector('#ic') || {}).innerText).catch(() => '')))).join(' | ').replace(/\n/g, ' ')); });
@@ -217,7 +217,7 @@ async function run(dev) {
 
   /* H. notifiche spente: riquadro in Home e avviso a chi chiama */
   await b.click('#ic-s').catch(() => {}); if (await b.locator('.sheet.in').count()) { await b.locator('.sheet.in .sb.l').click(); await b.waitForSelector('.sheet', { state: 'detached' }); } await b.click('#ic-exit'); W.run = false;
-  const st = (p, v) => p.evaluate(v => { RB.pushState = () => Promise.resolve(v); RB.pushSync = () => RB.rpc('rc_push_save', {}); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  const st = (p, v) => p.evaluate(v => { RB.pushState = () => Promise.resolve(v); document.dispatchEvent(new Event('visibilitychange')); }, v);
   await home(l); await st(l, 'on'); await l.waitForSelector('#h-push .card', { state: 'detached' }); await st(l, 'off'); await has(l, 'non sai che ti stanno chiamando', '#h-push'); await layout(l, 'riquadro notifiche', '#h-push'); await shot(l, '21-home-notifiche');
   await st(l, 'install'); await has(l, 'Come si fa', '#h-push'); await layout(l, 'riquadro installa', '#h-push'); await st(l, 'denied'); await has(l, 'sono bloccate', '#h-push'); assert.equal(await l.locator('#h-push-on').count(), 0);
   await st(l, 'off'); await l.waitForSelector('#h-push-on'); await l.evaluate(() => { RB.pushEnable = () => { RB.pushState = () => Promise.resolve('on'); return Promise.resolve({ ok: true }); }; }); notiDb = [ID(4)]; await l.click('#h-push-on'); await l.waitForSelector('#h-push-on', { state: 'detached' }); await has(l, 'Fatto', '#toasts'); ok('H1 riquadro in Home: attiva, installa, bloccate');

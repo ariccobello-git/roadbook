@@ -63,7 +63,7 @@
   function start() {
     RB.ui.tab = 'home'; window.scrollTo(0, 0);
     RB.render();
-    RB.sync().then(function () { if (RB.S.code) { RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); RB.privacyCheck().then(function () { if (RB.S.code && !RB.tourSeen()) setTimeout(RB.tour, 600); }); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
+    RB.sync().then(function () { if (RB.S.code) { RB.startSync(); RB.sosStartPoll(); RB.sosFlush(); RB.privacyCheck().then(RB.pushStart).then(function () { if (RB.S.code && !RB.tourSeen()) setTimeout(RB.tour, 600); }); RB.payLoad().then(function (ok) { if (ok) RB.paySoftRender(); }); RB.openFromLink(); RB.openShared(); RB.liveResume(); } });
   }
 
   /* ---------- struttura ---------- */
