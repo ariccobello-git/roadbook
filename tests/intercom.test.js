@@ -16,12 +16,14 @@ const state = (i, W) => ({ ok: true, server_time: iso(0), me: Object.assign({}, 
 /* ---------- finto Cloudflare: con Chromium inoltra la voce da una pagina a parte ---------- */
 const SFU_PAGE = () => {
   /* come il vero Cloudflare: i pacchetti passano da un telefono all'altro così come sono, senza chiavi e senza poterli aprire. Una traccia finta dà il ritmo, il contenuto è quello ricevuto */
-  const relay = () => { const Q = {}; self.onrtctransform = e => { const x = e.transformer, o = x.options, q = []; if (o.to) (Q[o.to] = Q[o.to] || []).push(q); x.readable.pipeTo(new WritableStream({ async write(f) { if (!o.ok) { o.ok = 1; postMessage(o.id); }
+  const relay = () => { const Q = {}, N = {}; self.onmessage = () => postMessage(N); self.onrtctransform = e => { const x = e.transformer, o = x.options, q = []; if (o.to) (Q[o.to] = Q[o.to] || []).push(q); x.readable.pipeTo(new WritableStream({ async write(f) { const k = '#' + o.id + (o.from ? ' da ' : ' a ') + (o.from || o.to).replace(/0{5,}|[0-9a-f]{32}/g, ''); N[k] = (N[k] || 0) + 1; if (!o.ok) { o.ok = 1; postMessage(o.id); }
     if (o.from) { (Q[o.from] || []).forEach(l => { l.push(f.data.slice(0)); if (l.length > 10) l.shift(); }); return; } const d = q.shift(); if (d) { f.data = d; await w.write(f); } } })); const w = x.writable.getWriter(); }; };
   const S = {}, A = new AudioContext(), post = new Worker(URL.createObjectURL(new Blob(['(' + relay + ')()']))), live = new Set(); let n = 0, id = 0;
   /* con molti telefoni usciti ancora in memoria, ogni tanto Chrome non aggancia l'inoltro a una connessione nuova: finché non passa nulla si riaggancia */
   const T = (s, x, o) => { let k; const set = () => { live.add(k = ++id); x.transform = new RTCRtpScriptTransform(post, Object.assign({ id: k }, o)); }; set(); let t = 0; const iv = setInterval(() => { if (!live.has(k) || t > 5) return clearInterval(iv); if (s.pc.connectionState === 'connected' && s.pc.signalingState === 'stable') { live.delete(k); t++; window.redo = (window.redo || 0) + 1; set(); } }, 1500); };
-  post.onmessage = e => live.delete(e.data);
+  let told = null; post.onmessage = e => { if (typeof e.data === 'object') told(e.data); else live.delete(e.data); };
+  /* se una voce manca: pacchetti passati nell'inoltro e stato delle ultime connessioni */
+  window.sfuState = async () => { const N = await new Promise(r => { told = r; post.postMessage(0); }), P = []; for (const k of Object.keys(S).slice(-3)) { const m = []; (await S[k].pc.getStats()).forEach(x => { if (/^(in|out)bound-rtp/.test(x.type)) m.push(x.mid + ':' + (x.packetsReceived ?? x.packetsSent)); }); P.push([k.slice(-2), S[k].pc.connectionState, S[k].pc.signalingState, S[k].wait, S[k].pc.getTransceivers().map(t => t.mid + t.currentDirection).join(), m.join()]); } return JSON.stringify([Object.entries(N).slice(-16), P, [...live], A.state, window.redo]); };
   const osc = A.createOscillator(), beat = A.createMediaStreamDestination(); osc.connect(beat); osc.start();
   const ice = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 1000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
   window.sfu = async (sid, op, b) => {
@@ -58,7 +60,7 @@ const FAKE_RTC = () => {
 const SAFARI = () => { let T = 0; addEventListener('click', e => { if (e.isTrusted) T = performance.now(); }, true); const P = HTMLMediaElement.prototype, play = P.play;
   P.play = function () { if (performance.now() - T < 1000) this._ok = 1; if (!this._ok) { this.pause(); return Promise.reject(new DOMException('no', 'NotAllowedError')); } return play.call(this); }; };
 
-let handler = null, sfuCall = null, sfuLog = [], down = false;
+let handler = null, sfuCall = null, sfuLog = [], down = false, sfuState = null;
 const env = { SUPABASE_URL: 'http://db.test', SUPABASE_SERVICE_ROLE_KEY: 'srv', IC_APP_SECRET: 'chiave-di-prova' };
 async function server(W) {
   global.Deno = { env: { get: k => env[k] }, serve: f => { handler = f; } };
@@ -111,7 +113,7 @@ async function run(dev) {
   const browser = await pw[engine].launch(VOICE ? { args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } : {});
   const errors = [], res = [], ok = n => { res.push(n); if (process.env.V) console.log(dev, n); }, W = { run: false }, socks = new Set(), pres = {}, phones = [], calls = [], favDb = {}, saved = []; let ref = 0, notiDb = [1, 2, 3, 4, 5, 6].map(ID);
   await server(W); await rules(W); ok('0 regole del server');
-  if (VOICE) { const sp = await browser.newPage(); await sp.goto(BASE + 'manifest.webmanifest'); await sp.evaluate('(' + SFU_PAGE + ')()'); sfuCall = (s, op, b) => sp.evaluate(a => window.sfu(...a), [s, op, b]); }
+  if (VOICE) { const sp = await browser.newPage(); await sp.goto(BASE + 'manifest.webmanifest'); await sp.evaluate('(' + SFU_PAGE + ')()'); sfuCall = (s, op, b) => sp.evaluate(a => window.sfu(...a), [s, op, b]); sfuState = () => sp.evaluate(() => window.sfuState()); }
   const shot = async (p, n) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + n + '-' + dev.replace(/\W+/g, '_') + '.png' }); };
   /* presenze come su Supabase Realtime */
   function realtime(ws) {
@@ -144,7 +146,7 @@ async function run(dev) {
   const enter = async p => { let e; for (let i = 0; i < 6; i++) { const y = await p.locator('#ic-yes').count(); try { await p.click(y ? '#ic-yes' : '#h-ic', { timeout: 4000 }); await p.waitForSelector('#ic', { timeout: 4000 }); return; } catch (x) { e = x; if (await p.locator('#ic').count()) return; } } await shot(p, 'ko'); throw e; };
   /* voci che si sentono davvero dagli altoparlanti */
   const heard = p => p.evaluate(async () => { const c = window._c || (window._c = new AudioContext()); await c.resume(); const L = [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => { const s = c.createMediaStreamSource(x.srcObject), m = c.createAnalyser(); m.fftSize = 32768; s.connect(m); return [x, m, s]; }); await new Promise(r => setTimeout(r, 1300)); let n = 0; for (const [x, m, s] of L) { const w = new Float32Array(32768); m.getFloatTimeDomainData(w); s.disconnect(); if (Math.sqrt(w.reduce((q, y) => q + y * y, 0) / w.length) > .004 && !x.paused) n++; } return n; });
-  const hears = async (p, n, l) => { if (!VOICE) return; let v; for (let i = 0; i < 10; i++) { v = await heard(p); if (v === n) return; } const st = await p.evaluate(() => [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => ({ fermo: x.paused, ko: !!x.ko, err: x.error && x.error.code, pronto: x.readyState, tracce: x.srcObject.getAudioTracks().map(t => t.readyState + (t.muted ? ' muta' : '')) }))); assert.fail(dev + ' ' + l + ': voci ' + v + ' invece di ' + n + ' ' + JSON.stringify(st)); };
+  const hears = async (p, n, l) => { if (!VOICE) return; let v; for (let i = 0; i < 10; i++) { v = await heard(p); if (v === n) return; } const st = await p.evaluate(() => [...document.querySelectorAll('.ic-pl')].filter(x => x.srcObject).map(x => ({ fermo: x.paused, ko: !!x.ko, err: x.error && x.error.code, pronto: x.readyState, tracce: x.srcObject.getAudioTracks().map(t => t.readyState + (t.muted ? ' muta' : '')) }))); assert.fail(dev + ' ' + l + ': voci ' + v + ' invece di ' + n + ' ' + JSON.stringify(st) + ' inoltro ' + await sfuState()); };
   async function layout(p, l, root = '#ic') {
     const bad = await p.evaluate(q => { const b = [], R = document.querySelector(q); if (R.scrollHeight > R.clientHeight + 1 || R.scrollWidth > R.clientWidth + 1) b.push('scorre'); const els = [...R.querySelectorAll('button,.ic-who')].map(e => [e.id || e.dataset.ic || e.className, e.getBoundingClientRect(), e]);
       els.forEach(([n, r, e], i) => { const s0 = e.closest('.ic-side'); if (s0) { const y = s0.scrollTop; e.scrollIntoView({ block: 'nearest' }); r = e.getBoundingClientRect(); s0.scrollTop = y; } if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) b.push('fuori ' + n); if (r.height < 43.5) b.push('piccolo ' + n); if (e.scrollWidth > e.clientWidth + 1) b.push('tagliato ' + n); els.slice(i + 1).forEach(([m, s]) => { if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1) b.push(n + ' sopra ' + m); }); });
