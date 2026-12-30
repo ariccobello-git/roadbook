@@ -12,11 +12,15 @@
     if (Notification.permission === 'denied') return Promise.resolve('denied');
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && Notification.permission === 'granted' ? 'on' : 'off'; }, function () { return 'off'; });
   };
+  /* scelta di ciascuno su questo telefono: 'off' le ha spente dal Profilo, 'ask' la richiesta è già stata mostrata */
+  function choice(v) { var k = 'rb.push.' + (RB.S.me && RB.S.me.id); try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {} return v || 'ask'; }
+  RB.pushRefused = function () { return choice() === 'off'; };
   /* registra di nuovo un telefono già attivo a nome di chi è entrato */
-  RB.pushSync = function () {
+  function sync() {
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s ? RB.rpc('rc_push_save', { p_code: RB.S.code, p_sub: s.toJSON() }) : { ok: false }; }).catch(function () { return { ok: false }; });
-  };
+  }
   RB.pushEnable = function () {
+    choice('ask');
     return Notification.requestPermission().then(function (p) {
       if (p !== 'granted') return { ok: false, error: 'denied' };
       return navigator.serviceWorker.ready.then(function (reg) {
@@ -25,11 +29,39 @@
     }).catch(function () { return { ok: false, error: 'generic' }; });
   };
   RB.pushDisable = function () {
+    choice('off');
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) {
       if (!s) return { ok: true };
       var ep = s.endpoint; return s.unsubscribe().then(function () { return RB.rpc('rc_push_delete', { p_code: RB.S.code, p_endpoint: ep }); });
     }).catch(function () { return { ok: false, error: 'generic' }; });
   };
+  /* dopo l'accesso le notifiche sono attive per tutti, salvo chi le spegne: il telefono pretende un «Consenti», chiesto una volta sola.
+     Si risolve quando non c'è più niente da chiedere */
+  RB.pushStart = function () {
+    if (!RB.pushSupported() || Notification.permission === 'denied') return Promise.resolve();
+    var code = RB.S.code;
+    return navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? RB.pushState() : ''; }).catch(function () { return ''; }).then(function (s) {
+      if (!code || RB.S.code !== code) return;
+      if (s === 'on') return RB.pushRefused() ? RB.pushDisable() : sync();
+      if (s !== 'off' || RB.pushRefused()) return;
+      if (Notification.permission === 'granted') return RB.pushEnable();
+      if (!choice() && !RB.sheets.length) return ask();
+    }).then(function () { if (RB.S.code === code && RB.icPushCheck) RB.icPushCheck(); });
+  };
+  var asking = null;
+  RB.on('logout', function () { if (asking) asking.close(true); });
+  function ask() {
+    choice('ask');
+    return new Promise(function (resolve) {
+      var ok = h('button', { type: 'button', class: 'btn pri', id: 'pa-on', onclick: function () {
+        ok.disabled = true;
+        RB.pushEnable().then(function (r) { if (r && r.ok === false) RB.toast(r.error === 'denied' ? t('push_denied') : RB.errMsg(r.error), 'err'); else { RB.feel('ok'); RB.toast(t('push_added')); } if (asking) asking.close(true); });
+      } }, t('push_on'));
+      var pts = [t('pa_runs')]; if (RBL.rideOrg(RB.S.me)) pts.push(t('pa_ic')); if (RB.can('emergency_manage')) pts.push(t('pa_sos'));
+      asking = RB.sheet({ title: t('push_sec'), leftLabel: t('later'), content: h('div', { id: 'pa' }, h('p', null, t('pa_intro')), h('ul', { class: 'gd-pts' }, pts.map(function (p) { return h('li', null, p); })), h('p', { class: 'sm' }, t('pa_how', RB.lastTabLabel())), ok),
+        onclose: function () { asking = null; RB.icPushLater(); resolve(); } });
+    });
+  }
   /* notifica di prova a questo solo dispositivo: dimostra che arriva anche ad app chiusa */
   RB.pushTest = function () {
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) {
