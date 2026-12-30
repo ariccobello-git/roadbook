@@ -1,4 +1,4 @@
-// 8.5.0: Intercom a chiamata, solo per l'Organizzazione. Più telefoni insieme, con la vera funzione del server (supabase/functions/intercom) davanti a un finto Cloudflare.
+// 8.6.0: Intercom a chiamata, solo per l'Organizzazione. Più telefoni insieme, con la vera funzione del server (supabase/functions/intercom) davanti a un finto Cloudflare.
 // Con Chromium la voce passa davvero (WebRTC, microfono finto) e se ne misura il livello; con gli altri motori si provano schermate e regole.
 // Uso: node intercom.test.js [dispositivo|all] · SHOTS=<cartella> salva le schermate · richiede Node 22.18 o successivo
 const pw = require(process.env.PW || 'playwright');
@@ -16,9 +16,12 @@ const state = (i, W) => ({ ok: true, server_time: iso(0), me: Object.assign({}, 
 /* ---------- finto Cloudflare: con Chromium inoltra la voce da una pagina a parte ---------- */
 const SFU_PAGE = () => {
   /* come il vero Cloudflare: i pacchetti passano da un telefono all'altro così come sono, senza chiavi e senza poterli aprire. Una traccia finta dà il ritmo, il contenuto è quello ricevuto */
-  const relay = () => { const Q = {}; self.onrtctransform = e => { const x = e.transformer, o = x.options, q = []; if (o.to) (Q[o.to] = Q[o.to] || []).push(q); x.readable.pipeTo(new WritableStream({ async write(f) {
+  const relay = () => { const Q = {}; self.onrtctransform = e => { const x = e.transformer, o = x.options, q = []; if (o.to) (Q[o.to] = Q[o.to] || []).push(q); x.readable.pipeTo(new WritableStream({ async write(f) { if (!o.ok) { o.ok = 1; postMessage(o.id); }
     if (o.from) { (Q[o.from] || []).forEach(l => { l.push(f.data.slice(0)); if (l.length > 10) l.shift(); }); return; } const d = q.shift(); if (d) { f.data = d; await w.write(f); } } })); const w = x.writable.getWriter(); }; };
-  const S = {}, A = new AudioContext(), post = new Worker(URL.createObjectURL(new Blob(['(' + relay + ')()']))), T = o => new RTCRtpScriptTransform(post, o); let n = 0;
+  const S = {}, A = new AudioContext(), post = new Worker(URL.createObjectURL(new Blob(['(' + relay + ')()']))), live = new Set(); let n = 0, id = 0;
+  /* con molti telefoni usciti ancora in memoria, ogni tanto Chrome non aggancia l'inoltro a una connessione nuova: finché non passa nulla si riaggancia */
+  const T = (s, x, o) => { let k; const set = () => { live.add(k = ++id); x.transform = new RTCRtpScriptTransform(post, Object.assign({ id: k }, o)); }; set(); let t = 0; const iv = setInterval(() => { if (!live.has(k) || t > 5) return clearInterval(iv); if (s.pc.connectionState === 'connected' && s.pc.signalingState === 'stable') { live.delete(k); t++; window.redo = (window.redo || 0) + 1; set(); } }, 1500); };
+  post.onmessage = e => live.delete(e.data);
   const osc = A.createOscillator(), beat = A.createMediaStreamDestination(); osc.connect(beat); osc.start();
   const ice = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 1000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
   window.sfu = async (sid, op, b) => {
@@ -27,11 +30,11 @@ const SFU_PAGE = () => {
     if (op === 'renegotiate') { await s.pc.setRemoteDescription(b.sessionDescription); s.wait = false; return { ok: 1 }; }
     if (b.sessionDescription) {
       await s.pc.setRemoteDescription(b.sessionDescription);
-      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); t.receiver.transform = T({ from: sid + x.trackName }); s.local[x.trackName] = 1; return { mid: x.mid, trackName: x.trackName }; });
+      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); T(s, t.receiver, { from: sid + x.trackName }); s.local[x.trackName] = 1; return { mid: x.mid, trackName: x.trackName }; });
       await s.pc.setLocalDescription(await s.pc.createAnswer()); await ice(s.pc);
       return { sessionDescription: { type: 'answer', sdp: s.pc.localDescription.sdp }, tracks: tr };
     }
-    const add = b.tracks.map(x => { const t = S[x.sessionId] && S[x.sessionId].local[x.trackName]; const y = t && s.pc.addTransceiver(beat.stream.getAudioTracks()[0].clone(), { direction: 'sendonly' }); if (y) y.sender.transform = T({ to: x.sessionId + x.trackName }); return [x, y]; });
+    const add = b.tracks.map(x => { const t = S[x.sessionId] && S[x.sessionId].local[x.trackName]; const y = t && s.pc.addTransceiver(beat.stream.getAudioTracks()[0].clone(), { direction: 'sendonly' }); if (y) T(s, y.sender, { to: x.sessionId + x.trackName }); return [x, y]; });
     if (add.some(a => a[1])) { await s.pc.setLocalDescription(await s.pc.createOffer()); await ice(s.pc); s.wait = true; }
     return { requiresImmediateRenegotiation: s.wait, sessionDescription: s.wait ? { type: 'offer', sdp: s.pc.localDescription.sdp } : undefined, tracks: add.map(([x, t]) => t ? { sessionId: x.sessionId, trackName: x.trackName, mid: t.mid } : { sessionId: x.sessionId, trackName: x.trackName, errorCode: 'not_found_track_error' }) };
   };
@@ -43,10 +46,10 @@ const FAKE_RTC = () => {
     addTransceiver() { const t = { mid: null, sender: { replaceTrack: () => Promise.resolve() } }; this.tr.push(t); return t; }
     createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0' }); } createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0' }); }
     setLocalDescription(d) { this.localDescription = d; this.tr.forEach((t, i) => { t.mid = String(i); }); return Promise.resolve(); }
-    setRemoteDescription(d) { if (d.type === 'offer' && this.ontrack) { const o = (window._ac = window._ac || new AudioContext()).createMediaStreamDestination().stream.getAudioTracks()[0]; for (let i = 0; i < 12; i++) this.ontrack({ transceiver: { mid: String(i) }, track: o.clone() }); } setTimeout(() => { this.connectionState = 'connected'; if (this.onconnectionstatechange) this.onconnectionstatechange(); }, 20); return Promise.resolve(); }
+    setRemoteDescription(d) { if (d.type === 'offer' && this.ontrack) { const o = (window._ac = window._ac || new AudioContext()).createMediaStreamDestination().stream.getAudioTracks()[0]; for (let i = 0; i < 12; i++) this.ontrack({ receiver: {}, transceiver: { mid: String(i) }, track: o.clone() }); } setTimeout(() => { this.connectionState = 'connected'; if (this.onconnectionstatechange) this.onconnectionstatechange(); }, 20); return Promise.resolve(); }
     getStats() { return Promise.resolve(new Map([['a', { type: 'outbound-rtp', packetsSent: ++this.sent }]])); } close() { this.connectionState = 'closed'; }
   }
-  window.RTCPeerConnection = PC;
+  window.RTCPeerConnection = PC; window.RTCRtpScriptTransform = class { constructor(w, o) { if (!(w instanceof Worker) || !o.keys.length) throw new Error('cifratura senza chiavi'); } };
   const g = () => { const t = new EventTarget(); Object.assign(t, { muted: false, kind: 'audio', stop() {}, clone() { return t; } }); return Promise.resolve({ getAudioTracks: () => [t] }); };
   /* sul prototipo: WebKit può ricreare navigator.mediaDevices e perdere quanto scritto sull'oggetto */
   const md = { getUserMedia: g }; Object.defineProperty(Navigator.prototype, 'mediaDevices', { configurable: true, get: () => md });
@@ -94,6 +97,11 @@ async function rules(W) {
   assert.equal(w4.bell, w.bell); assert(sel.rings.includes(w4.tag) && sel.rings.includes(w.tag)); assert.equal(sel.rings.length, 2); assert(!sel.rings.includes((await call({ a: 'watch', code: CODE(0) })).tag)); assert.equal((await call({ a: 'join', code: CODE(0), g: sel.g })).error, 'forbidden', 'chi non è scelto non entra');
   assert.equal((await call({ a: 'join', code: CODE(1), with: [ID(7)] })).error, 'forbidden', 'un socio non si può scegliere'); for (const x of [[], ['x'], 'x', Array(20).fill(ID(3))]) assert.equal((await call({ a: 'join', code: CODE(1), with: x })).status, 400); assert.equal((await call({ a: 'join', code: CODE(1), with: [ID(2)] })).error, 'forbidden', 'solo sé stessi');
   assert.equal((await call({ a: 'join', code: CODE(0), g: sel.pass })).error, 'forbidden'); assert.equal((await call({ a: 'pull', pass: sel.g, tracks: T('all') })).error, 'pass', 'i lasciapassare non si scambiano'); assert.equal((await call({ a: 'join', code: CODE(6), g: sel.g })).error, 'forbidden');
+  /* cifratura: chi entra nella stessa stanza ha le stesse chiavi, una per giorno; chi ha una versione vecchia sta in un'altra stanza e non le riceve */
+  const J = (i, x) => call(Object.assign({ a: 'join', code: CODE(i), e: 1 }, x)), e1 = await J(1), e2 = await J(2), er = await J(0, { run: RID }), es = await J(1, { with: [ID(3), ID(5)] }), eg = await J(2, { g: es.g }), ew = await call({ a: 'watch', code: CODE(2), e: 1 });
+  assert.deepEqual(e1.keys, e2.keys); assert.deepEqual(es.keys, eg.keys); assert.equal(new Set([e1, er, es].flatMap(x => x.keys.map(k => k[1]))).size, 9, 'chiavi diverse per stanza e per giorno'); assert(e1.keys.every(k => /^[0-9a-f]{64}$/.test(k[1]) && k[0] >= 0 && k[0] < 256)); assert.equal(e1.keys[0][0], Math.floor(Date.now() / 864e5) % 256);
+  assert(!soc.keys && !ew.keys && ew.room === e1.room && ew.room !== w.room && ew.bell !== w.bell); assert(!JSON.stringify(sfuLog).includes(e1.keys[0][1]), 'la chiave non arriva a Cloudflare');
+  const real = Date.now; try { Date.now = () => real() + 864e5; const tom = await J(2); assert(e1.keys.some(k => k[0] === tom.keys[0][0] && k[1] === tom.keys[0][1]) && tom.keys.some(k => k[1] === e1.keys[0][1]), 'chi entra dopo mezzanotte si sente con chi c\'era già'); } finally { Date.now = real; }
   assert(!JSON.stringify([soc, pres]).includes('chiave-di-prova'), 'la chiave non esce'); down = true; assert.equal((await call({ a: 'join', code: CODE(1) })).error, 'server'); down = false; W.run = false;
 }
 
@@ -177,7 +185,7 @@ async function run(dev) {
   await a.click('#ride-exit'); await has(a, 'Conti Anna', '#ic-band.on'); ok('D3 uscendo dal giro si resta collegati');
 
   /* E. limite di persone e inglese */
-  const top = 'realtime:rb-ic-' + (await call({ a: 'join', code: CODE(5) })).room; await f.click('#ic-exit'); for (let i = 0; i < 20; i++) (pres[top] = pres[top] || {})['x' + i] = { phx_ref: 'x' + i, m: ID(900 + i), n: 'Socio ' + i, t: 'socio', s: '', to: '', b: false };
+  const top = 'realtime:rb-ic-' + (await call({ a: 'join', e: 1, code: CODE(5) })).room; await f.click('#ic-exit'); for (let i = 0; i < 20; i++) (pres[top] = pres[top] || {})['x' + i] = { phx_ref: 'x' + i, m: ID(900 + i), n: 'Socio ' + i, t: 'socio', s: '', to: '', b: false };
   await f.click('#h-ic'); await has(f, 'massimo 20 persone', '#toasts'); await f.waitForSelector('#ic', { state: 'detached' }); delete pres[top].x0; await f.click('#h-ic'); await has(f, 'In linea: 20', '#ic-n'); await layout(f, 'venti persone'); await shot(f, '7-venti'); ok('E1 massimo 20');
   for (const k of Object.keys(pres[top])) if (k[0] === 'x' && pres[top][k].n.startsWith('Socio ')) delete pres[top][k]; await f.click('#ic-exit'); const e = await phone(3, { pref: { lang: 'en', theme: 'garage' } }); await e.click('#h-ic'); await has(e, 'Everyone', '#ic'); await has(e, 'Minimise', '#ic'); await layout(e, 'inglese'); await shot(e, '8-inglese'); ok('E2 inglese');
 

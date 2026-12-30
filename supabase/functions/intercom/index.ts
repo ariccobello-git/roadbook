@@ -23,9 +23,15 @@ async function key() {
   return secret;
 }
 const enc = new TextEncoder();
-async function mac(txt: string) {
-  const k = await crypto.subtle.importKey('raw', enc.encode(await key()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+async function mac(txt: string, by?: string) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(by || await key()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(txt)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+/* chiavi della voce: una al giorno per stanza, con quelle dei giorni vicini per chi è entrato prima o dopo mezzanotte.
+   Nascono da un segreto che Cloudflare non conosce: con la chiave della sua app potrebbe ricavarle */
+async function voice(room: string) {
+  const d = Math.floor(Date.now() / 86400000), k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  return await Promise.all([d, d - 1, d + 1].map(async (x) => [x % 256, await mac('voce:' + room + ':' + x, k)]));
 }
 type Pass = { s: string; t: string; r: string; e: number };
 type Group = { w: string[]; e: number };
@@ -92,12 +98,14 @@ Deno.serve(async (req: Request) => {
           g = await seal('grp', { w, e: Date.now() + HOURS * 3600000 });
         }
       }
-      const room = (await mac('room:' + (w.length ? 'sel:' + w.join() : run || 'chapter'))).slice(0, 32);
+      /* e: la voce è cifrata da telefono a telefono. Chi ha ancora una versione senza cifratura sta in stanze diverse, dove sentirebbe solo rumore */
+      const pre = b.e === 1 ? 'room:e:' : 'room:';
+      const room = (await mac(pre + (w.length ? 'sel:' + w.join() : run || 'chapter'))).slice(0, 32);
       /* in attesa di chiamate: basta la stanza, senza collegarsi a Cloudflare */
-      if (b.a === 'watch') return json({ ok: true, room, bell: (await mac('room:bell')).slice(0, 32), tag: await tag(l.me.id) });
+      if (b.a === 'watch') return json({ ok: true, room, bell: (await mac(pre + 'bell')).slice(0, 32), tag: await tag(l.me.id) });
       const s = await sfu('new', 'POST');
       if (!s || !s.sessionId) return json({ ok: false, error: 'server' }, 502);
-      return json({ ok: true, room, ...(g ? { g, o: await tag(room), with: w, rings: await Promise.all(w.filter((x) => x !== l.me.id).map(tag)) } : {}), sid: s.sessionId, pass: await seal('pass', { s: s.sessionId, t: l.me.title, r: room, e: Date.now() + HOURS * 3600000 }) });
+      return json({ ok: true, room, ...(b.e === 1 ? { keys: await voice(room) } : {}), ...(g ? { g, o: await tag(room), with: w, rings: await Promise.all(w.filter((x) => x !== l.me.id).map(tag)) } : {}), sid: s.sessionId, pass: await seal('pass', { s: s.sessionId, t: l.me.title, r: room, e: Date.now() + HOURS * 3600000 }) });
     }
     const p = await unseal<Pass>('pass', b.pass);
     if (!p) return json({ ok: false, error: 'pass' }, 403);

@@ -6,7 +6,8 @@
   var KEEP_YEARS = 10;   /* backup annuali: obblighi contabili (art. 2220 c.c.), poi vanno eliminati */
   var open = null, waiting = [];
 
-  function key() { return 'rb.gdpr.' + (RB.S.me && RB.S.me.id); }
+  /* il numero cambia con l'informativa: ogni telefono richiede al server se chi entra ha letto la versione nuova */
+  function key() { return 'rb.gdpr2.' + (RB.S.me && RB.S.me.id); }
   function seen() { try { return localStorage.getItem(key()) === '1'; } catch (e) { return false; } }
   function mark() { try { localStorage.setItem(key(), '1'); } catch (e) {} }
   function done() { var w = waiting; waiting = []; w.forEach(function (f) { f(); }); }
