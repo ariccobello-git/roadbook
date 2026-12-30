@@ -153,9 +153,12 @@ async function run(dev) {
   }
 
   /* A. senza Run: chiunque entra per primo, tutti parlano */
-  const a = await phone(1); await shot(a, '0-home'); assert.equal(await a.locator('#ic-band').count(), 0); await a.click('#h-ic');
+  const a = await phone(1); await shot(a, '0-home'); assert.equal(await a.locator('#ic-band').count(), 0);
+  /* telefono che non sa cifrare: l'app lo dice e non apre nulla, mai voce in chiaro */
+  await a.evaluate(() => { window._T = window.RTCRtpScriptTransform; window.RTCRtpScriptTransform = undefined; }); await a.click('#h-ic'); await has(a, 'non può cifrare la voce', '#toasts'); assert.equal(await a.locator('#ic,#ic-band').count(), 0); await a.evaluate(() => { window.RTCRtpScriptTransform = window._T; }); ok('A0 senza cifratura non parte');
+  await a.click('#h-ic');
   /* WebKit su Windows non ha l'audio web: l'app deve dirlo e non aprire nulla. Il resto si prova su Linux e macOS */
-  if (NATIVE && process.platform === 'win32' && engine === 'webkit' && !await a.evaluate(() => !!(window.AudioContext || window.webkitAudioContext))) { await has(a, 'Questo browser non permette', '#toasts'); assert.equal(await a.locator('#ic,#ic-band').count(), 0); ok('A1 browser senza audio: avviso'); await browser.close(); return { res, errors }; }
+  if (NATIVE && process.platform === 'win32' && engine === 'webkit' && !await a.evaluate(() => !!(window.AudioContext || window.webkitAudioContext))) { await has(a, 'non può cifrare la voce', '#toasts'); assert.equal(await a.locator('#ic,#ic-band').count(), 0); ok('A1 browser senza audio: avviso'); await browser.close(); return { res, errors }; }
   await has(a, 'Tocca chi vuoi chiamare', '#ic'); await has(a, 'In linea: 1', '#ic-n'); for (const k of ['all', 'dir', 'safety', 'hrc']) assert(await away(a, k)); await layout(a, 'da solo'); ok('A1 primo a entrare');
   const b = await phone(2); await b.click('#h-ic'); await has(a, 'Conti Anna', '#ic-list'); await has(b, 'Rossi Mario', '#ic-list'); assert(!await away(a, 'all')); assert(await away(a, 'dir'), 'Presidente non in linea'); await has(a, 'tocca per chiamare', '[data-ic=dir]'); ok('A2 chi è in linea');
   await b.click('#ic [data-ic=all]'); await has(a, 'Conti Anna', '.ic-who.on'); await has(b, 'Tocca per chiudere', '[data-ic=all]'); await hears(a, 1, 'socio → officer'); await hears(b, 0, 'non sente sé stesso'); await shot(a, '1-ascolta'); await shot(b, '2-parla'); await layout(a, 'ascolta'); await layout(b, 'parla');
