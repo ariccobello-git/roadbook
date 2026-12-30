@@ -356,12 +356,12 @@
   }
   function note() { var d; return C.err || (C.blocked ? t('ic_paused') : C.mic && !reach(C.to) && (d = deaf(C.to)).length ? t('ic_deaf', d.length > 2 ? t('ic_deaf_n', d.length) : names(d)) : ''); }
   /* ---------- notifiche: senza, ad app chiusa la chiamata non arriva ---------- */
-  function mute(id) { return !!noti && noti.indexOf(id) < 0; }
+  function noPush(id) { return !!noti && noti.indexOf(id) < 0; }
   function due() { var r = C.run && RB.run(C.run); return C.grp ? C.grp.ids : r ? L.icMembers(r, RB.signupsOf(r.id)) : []; }
   /* chi, tra i chiamati non in linea, non ha le notifiche su nessun telefono */
   function deaf(k) {
     var on = peers().map(function (p) { return p.m; }), ids = C.grp || C.run ? due() : null, title = L.IC_TO[k];
-    return pickable().filter(function (m) { return mute(m.id) && on.indexOf(m.id) < 0 && (!ids || ids.indexOf(m.id) >= 0) && (!title || m.title === title); }).map(function (m) { return m.id; });
+    return pickable().filter(function (m) { return noPush(m.id) && on.indexOf(m.id) < 0 && (!ids || ids.indexOf(m.id) >= 0) && (!title || m.title === title); }).map(function (m) { return m.id; });
   }
   function loadNoti() { var code = RB.S.code; return RB.rpc('rc_ic_noti', { p_code: code }).then(function (r) { if (r.ok && r.ids && RB.S.code === code) { noti = r.ids; paint(); } }); }
   function pushCheck() { RB.pushState().then(function (s) { if (!L.rideOrg(RB.S.me)) return; pushSt = s; draw(); pushCard(); }); }
@@ -424,7 +424,7 @@
       RB.clear(list);
       all.filter(function (m) { return !q || RB.fullName(m).toLowerCase().indexOf(q) >= 0; }).forEach(function (m) {
         var on = sel.indexOf(m.id) >= 0;
-        list.appendChild(RB.row({ cls: 'aud-row', lead: RB.av(m, ''), title: RB.fullName(m), sub: RB.titleName(m.title) + (mute(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, right: h('span', { class: 'aud-chk' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false' }),
+        list.appendChild(RB.row({ cls: 'aud-row', lead: RB.av(m, ''), title: RB.fullName(m), sub: RB.titleName(m.title) + (noPush(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, right: h('span', { class: 'aud-chk' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false' }),
           onclick: function () { RB.feel('tap'); if (on) sel.splice(sel.indexOf(m.id), 1); else sel.push(m.id); people(); } }));
       });
       if (!list.children.length) list.appendChild(h('div', { class: 'empty' }, t('search_empty')));
@@ -465,7 +465,7 @@
         sub: p.b ? t('ic_blocked') : !p.to ? t('ic_listens') : hears(p) ? t('ic_talks') : t('ic_talks_to', toName(p.to)) }));
     });
     /* nel Run e tra i destinatari scelti si vede anche chi manca */
-    due().map(RB.mem).filter(function (m) { return L.rideOrg(m) && !seen[m.id] && m.id !== RB.S.me.id; }).sort(RB.byName).forEach(function (m) { l.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: t('ic_away') + (mute(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, cls: 'away' })); });
+    due().map(RB.mem).filter(function (m) { return L.rideOrg(m) && !seen[m.id] && m.id !== RB.S.me.id; }).sort(RB.byName).forEach(function (m) { l.appendChild(RB.row({ lead: RB.av(m, 'sm'), title: RB.fullName(m), sub: t('ic_away') + (noPush(m.id) ? ' · ' + t('ic_noti_off') : ''), go: false, cls: 'away' })); });
     return l;
   }
   function draw() {

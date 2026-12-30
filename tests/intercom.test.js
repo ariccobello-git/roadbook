@@ -15,22 +15,23 @@ const state = (i, W) => ({ ok: true, server_time: iso(0), me: Object.assign({}, 
 
 /* ---------- finto Cloudflare: con Chromium inoltra la voce da una pagina a parte ---------- */
 const SFU_PAGE = () => {
-  const S = {}, A = new AudioContext(); let n = 0;
+  /* come il vero Cloudflare: i pacchetti passano da un telefono all'altro così come sono, senza chiavi e senza poterli aprire. Una traccia finta dà il ritmo, il contenuto è quello ricevuto */
+  const relay = () => { const Q = {}; self.onrtctransform = e => { const x = e.transformer, o = x.options, q = []; if (o.to) (Q[o.to] = Q[o.to] || []).push(q); x.readable.pipeTo(new WritableStream({ async write(f) {
+    if (o.from) { (Q[o.from] || []).forEach(l => { l.push(f.data.slice(0)); if (l.length > 10) l.shift(); }); return; } const d = q.shift(); if (d) { f.data = d; await w.write(f); } } })); const w = x.writable.getWriter(); }; };
+  const S = {}, A = new AudioContext(), post = new Worker(URL.createObjectURL(new Blob(['(' + relay + ')()']))), T = o => new RTCRtpScriptTransform(post, o); let n = 0;
+  const osc = A.createOscillator(), beat = A.createMediaStreamDestination(); osc.connect(beat); osc.start();
   const ice = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 1000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
   window.sfu = async (sid, op, b) => {
-    if (op === 'new') { const id = 'sess' + String(++n).padStart(28, '0'); S[id] = { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), local: {}, els: [], wait: false }; const pc = S[id].pc; /* telefono uscito: si smette di trasmettergli, senza chiudere, che qui può fermare anche le altre voci */ pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.getSenders().forEach(x => x.replaceTrack(null)); }; return { sessionId: id }; }
+    if (op === 'new') { const id = 'sess' + String(++n).padStart(28, '0'); S[id] = { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), local: {}, wait: false }; const pc = S[id].pc; /* telefono uscito: si smette di trasmettergli, senza chiudere, che qui può fermare anche le altre voci */ pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.getSenders().forEach(x => x.replaceTrack(null)); }; return { sessionId: id }; }
     const s = S[sid]; if (!s || s.wait && op !== 'renegotiate') return { errorCode: 'invalid', errorDescription: 'attesa risposta' };
     if (op === 'renegotiate') { await s.pc.setRemoteDescription(b.sessionDescription); s.wait = false; return { ok: 1 }; }
     if (b.sessionDescription) {
       await s.pc.setRemoteDescription(b.sessionDescription);
-      /* Chrome fa scorrere l'audio ricevuto solo se un elemento lo riproduce: uno per telefono, perché con troppi le uscite audio finiscono */
-      const all = new MediaStream(), el = new Audio(); el.muted = true; s.els.push(el);
-      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); all.addTrack(t.receiver.track); const d = A.createMediaStreamDestination(); A.createMediaStreamSource(new MediaStream([t.receiver.track])).connect(d); s.local[x.trackName] = d.stream.getAudioTracks()[0]; return { mid: x.mid, trackName: x.trackName }; });
-      el.srcObject = all; el.play();
+      const tr = b.tracks.map(x => { const t = s.pc.getTransceivers().find(y => y.mid === x.mid); t.receiver.transform = T({ from: sid + x.trackName }); s.local[x.trackName] = 1; return { mid: x.mid, trackName: x.trackName }; });
       await s.pc.setLocalDescription(await s.pc.createAnswer()); await ice(s.pc);
       return { sessionDescription: { type: 'answer', sdp: s.pc.localDescription.sdp }, tracks: tr };
     }
-    const add = b.tracks.map(x => { const t = S[x.sessionId] && S[x.sessionId].local[x.trackName]; return [x, t && s.pc.addTransceiver(t, { direction: 'sendonly' })]; });
+    const add = b.tracks.map(x => { const t = S[x.sessionId] && S[x.sessionId].local[x.trackName]; const y = t && s.pc.addTransceiver(beat.stream.getAudioTracks()[0].clone(), { direction: 'sendonly' }); if (y) y.sender.transform = T({ to: x.sessionId + x.trackName }); return [x, y]; });
     if (add.some(a => a[1])) { await s.pc.setLocalDescription(await s.pc.createOffer()); await ice(s.pc); s.wait = true; }
     return { requiresImmediateRenegotiation: s.wait, sessionDescription: s.wait ? { type: 'offer', sdp: s.pc.localDescription.sdp } : undefined, tracks: add.map(([x, t]) => t ? { sessionId: x.sessionId, trackName: x.trackName, mid: t.mid } : { sessionId: x.sessionId, trackName: x.trackName, errorCode: 'not_found_track_error' }) };
   };
@@ -167,7 +168,7 @@ async function run(dev) {
   await s.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('x', 'NotAllowedError')); }); await s.click('#ic [data-ic=all]'); await has(s, 'Permesso del microfono negato', '#ic'); ok('C3 permesso negato');
   down = true; for (const x of [...socks]) x.ws.close(); if (VOICE) await b.evaluate(() => 0); await a.waitForTimeout(300); down = false; await has(b, 'In linea: 4', '#ic-n'); await p.click('#ic [data-ic=all]'); await has(b, 'Presidente Paolo', '.ic-who.on'); await hears(b, 1, 'dopo la caduta del canale'); await p.click('#ic [data-ic=all]'); ok('C4 canale caduto e ripreso');
   await p.waitForTimeout(1100); /* il tocco precedente non vale più */ await p.evaluate(() => { document.querySelectorAll('.ic-pl').forEach(x => { x._ok = 0; x.pause(); }); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForSelector('#ic-hear'); await layout(p, 'da sbloccare'); await p.click('#ic-hear'); await p.waitForSelector('#ic-hear', { state: 'detached' }); ok('C5 audio fermato dal telefono: un tocco lo riprende');
-  await s.click('#ic-exit'); await has(a, 'In linea: 3', '#ic-n'); assert.equal(await s.locator('#ic,#ic-band').count(), 0); assert.equal(await s.evaluate(() => document.getElementById('app').inert), false); await p.evaluate(() => RB.logout('')); await has(a, 'In linea: 2', '#ic-n'); assert.equal(await p.locator('#ic,#ic-band').count(), 0); ok('C6 uscita e logout');
+  await s.click('#ic-exit'); await has(a, 'In linea: 3', '#ic-n'); assert.equal(await s.locator('#ic,#ic-band').count(), 0); assert.equal(await s.locator('.ic-pl').evaluateAll(l => l.filter(x => x.srcObject).length), 0, 'chi esce libera gli altoparlanti'); assert.equal(await s.evaluate(() => document.getElementById('app').inert), false); await p.evaluate(() => RB.logout('')); await has(a, 'In linea: 2', '#ic-n'); assert.equal(await p.locator('#ic,#ic-band').count(), 0); ok('C6 uscita e logout');
 
   /* D. Run in corso: tra i partecipanti, anche dalla Modalità Giro */
   await a.click('#ic-exit'); await b.click('#ic-exit'); W.run = true; await a.evaluate(() => RB.sync()); await a.waitForSelector('#ride #ic-join'); await layout(a, 'giro, da entrare', '#ride'); await a.click('#ride #ic-join'); await has(a, 'Tocca chi vuoi chiamare', '#ride-ic');
